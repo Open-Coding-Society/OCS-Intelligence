@@ -36,6 +36,10 @@ LAN = os.environ.get("OCS_LAN", "192.168.8.0/24")
 USER = "ocs"
 MODEL = "Macmini7,1"
 KNOWN = Path(os.environ.get("OCS_KNOWN_HOSTS", Path.home() / ".ssh/known_hosts_ocs_macminis"))
+# Addresses the Mac minis answered on last time. A machine on Wi-Fi can take over 1 s
+# to answer (power save), so these get a slower second try (2026-11-30: #21 was
+# reported missing while it was up on Wi-Fi the whole time).
+LAST_IPS = KNOWN.with_name(KNOWN.name + ".last-ips")
 # The team's Post-it table: number,serial. Gitignored (serials identify the school's
 # hardware, and the repo is public); see macminis.example.csv.
 TABLE = Path(os.environ.get("OCS_MACMINI_TABLE", Path(__file__).resolve().parent.parent / "macminis.csv"))
@@ -68,9 +72,9 @@ def number_of(name: str, table: dict[str, int]) -> int | None:
     return table.get(m.group(1)) if m else None
 
 
-def ssh_open(ip: str) -> bool:
+def ssh_open(ip: str, timeout: float = 1.0) -> bool:
     try:
-        with socket.create_connection((ip, 22), timeout=1.0):
+        with socket.create_connection((ip, 22), timeout=timeout):
             return True
     except OSError:
         return False
@@ -144,6 +148,12 @@ def discover() -> dict[str, dict]:
     ips = [str(h) for h in ipaddress.ip_network(LAN).hosts()]
     with ThreadPoolExecutor(64) as pool:
         open_ips = [ip for ip, ok in zip(ips, pool.map(ssh_open, ips)) if ok]
+        last = set(LAST_IPS.read_text().split()) if LAST_IPS.exists() else set()
+        slow = [ip for ip in sorted(last - set(open_ips)) if ip in ips]
+        for _ in range(2):  # a slower look at last time's addresses that didn't answer
+            answered = list(pool.map(lambda ip: ssh_open(ip, 3.0), slow))
+            open_ips += [ip for ip, ok in zip(slow, answered) if ok]
+            slow = [ip for ip, ok in zip(slow, answered) if not ok]
         results = dict(zip(open_ips, pool.map(lambda ip: probe(ip, name_of_key), open_ips)))
     # Over Wi-Fi a probe sometimes times out; a machine missed here would silently
     # drop out of the run, so try the misses twice more, one at a time.
@@ -165,6 +175,11 @@ def discover() -> dict[str, dict]:
         hosts.setdefault(name, h)
     KNOWN.parent.mkdir(mode=0o700, exist_ok=True)
     KNOWN.write_text("".join(f"{n} {t} {k}\n" for n, (t, k) in sorted(known.items())))
+    # Remember where they answered, adding to last time's list (a machine missed now
+    # keeps its old address in the list, so the next run looks there slowly too).
+    seen_ips = {ip for h in found for ip in (h["wired_ip"], h["wifi_ip"], h["found_at"]) if ip}
+    old_ips = set(LAST_IPS.read_text().split()) if LAST_IPS.exists() else set()
+    LAST_IPS.write_text("\n".join(sorted(seen_ips | old_ips)) + "\n")
     if refused:
         print(f"LEFT OUT, host key differs from the one remembered for that name: {', '.join(refused)}. "
               f"If it was reflashed, delete its line from {KNOWN}.", file=sys.stderr)

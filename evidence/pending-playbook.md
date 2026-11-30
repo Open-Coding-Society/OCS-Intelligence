@@ -97,3 +97,6 @@ Follows the 2026-11-13 entry below.
 - **New stick NetBird key:** `ocs-macminis (14 days)`, 12 uses, for the 8 machines left (#0–#6, #11). Written straight into `.env` as `NETBIRD_MACMINI_STICK_KEY`, never printed. The kit was rebuilt, and two sticks were re-copied with `copy_to_stick.ps1` (24 of 24 files verified, ejected). Sticks not re-copied still hold the expired key.
 - **#11** ran the stick, but the router has seen no DHCP from it on either link. Not diagnosed yet.
 - **#21 dropped off the LAN** after 2026-11-20; probably the stuck-Wi-Fi case.
+- **#21 was never offline (correction).** It has been up since 2026-11-20 with Wi-Fi connected throughout, and NetBird shows it connected. One `inventory.py` scan missed it: the first step gives each address 1 s to answer on port 22, and a Mac mini on Wi-Fi can be slower than that (likely Wi-Fi power save).
+- **Fix:** `inventory.py` now remembers where machines answered (`~/.ssh/known_hosts_ocs_macminis.last-ips`) and gives those addresses two slower 3 s tries when they miss the 1 s pass. Three scans in a row then found all 20 set-up machines, about 8 s each.
+- **#11:** the stick run never brought up its network, and the team found the install broken, so #11 is being reinstalled from the autoinstall stick. It will be set up with a re-copied FIX stick (new key).
