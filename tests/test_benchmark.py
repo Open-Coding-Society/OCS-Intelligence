@@ -271,7 +271,7 @@ def test_chart_omits_the_unscored_small_model(tmp_path: Path):
     assert out.stat().st_size > 0
     assert "Q4_K_M" in CAPTION
     assert "28" in CAPTION
-    assert "gemma4:26b" in CAPTION
+    assert "without a pinned Intelligence Index" in CAPTION
     assert "not Alibaba" in CAPTION
 
 

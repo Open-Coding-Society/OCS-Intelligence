@@ -29,7 +29,7 @@ Public name: `ai.opencodingsociety.com`, which resolves to EC2. (`ai2.opencoding
 | EC2 | `127.0.0.1` | 9100 | `ocs-gateway` (admission gateway) | EC2 only (Nginx) |
 | Rig | `0.0.0.0` | 9000 | `ocs-orchestrator` | EC2 and `outbound-only` peers over NetBird ([policies](../architecture/network.md#access-policies)), **and, by inference, anything on the OCS LAN**, other class groups included: `0.0.0.0` bind and `ufw` inactive on 2026-10-22 (not tested from another device). Accepts the shared student key |
 | Rig | `127.0.0.1` | 8081 | `ocs-llama-a` (Worker A, `qwen3.8:27b`, 4 GPUs) | Rig only |
-| Rig | `127.0.0.1` | 8082 | `ocs-llama-b` (Worker B, `gemma4:26b`, 4 GPUs, since 2026-10-16) | Rig only |
+| Rig | `127.0.0.1` | 8082 | `ocs-llama-b` (Worker B, see [status](../status.md) for the live model) | Rig only |
 | Rig | — | 3000 | Open WebUI (Docker). Its OpenAI connections: `https://ai.opencodingsociety.com/v1` (Rig 1 via the gateway) and `http://100.75.127.192:9000/v1` (Rig 2) | EC2 and `outbound-only` peers over NetBird (Nginx `/` proxies to it) |
 | Rig 2 | `0.0.0.0` | 9000 | `ocs-orchestrator` (one model) | EC2, Rig 1, and `outbound-only` peers over NetBird ([policies](../architecture/network.md#access-policies)), **and anything on the OCS LAN** (same as Rig 1) |
 | Rig 2 | `127.0.0.1` | 8081 | `ocs-llama` (`qwen3.6:35b-a3b`, all 9 GPUs) | Rig 2 only |
@@ -68,8 +68,9 @@ Public name: `ai.opencodingsociety.com`, which resolves to EC2. (`ai2.opencoding
 |---|---|
 | `/usr/local/cuda-12.6/` | CUDA 12.6 toolkit (supports the GTX 1070's `sm_61`) |
 | `/opt/llama.cpp/src/build/` | llama.cpp build. **Don't delete:** the installed binary's RUNPATH points here. |
-| `/opt/llama.cpp/bin/` | `llama-server`, `llama-bench` |
-| `/srv/ocs-intelligence/models/` | GGUF symlinks into Ollama's blob store |
+| `/opt/llama.cpp/bin/` | Worker A's `llama-server` and `llama-bench` |
+| `/opt/llama.cpp-prism/build/bin/` | Bonsai's separately built `llama-server` and runtime libraries |
+| `/srv/ocs-intelligence/models/` | Model files and symlinks into Ollama's blob store |
 | `/usr/share/ollama/.ollama/models/blobs/` | The actual model files |
 | `/etc/ocs-intelligence/worker-{a,b}.env` | Worker env, mode `0600` (templates: [`infra/rig/`](../../infra/rig/)) |
 | `/var/lib/ocs-intelligence/` | Worker state dir |
@@ -97,4 +98,4 @@ Same layout as Rig 1 for CUDA (`/usr/local/cuda-12.6/`), llama.cpp (`/opt/llama.
 |---|---|---|
 | `qwen3.8-27b-q4_k_m.gguf` | `sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d` | 16,810,714,464 B |
 
-Worker B's `gemma-4-26B-A4B-it-UD-Q4_K_XL.gguf` is a plain file in the same directory, not an Ollama blob. Its source and size weren't recorded.
+Worker B's template points to a plain Bonsai GGUF in the same directory. The download and checksum are in the [rig deployment guide](../operations/deploy-rig.md#3-model-files).

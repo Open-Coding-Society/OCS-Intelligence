@@ -4,7 +4,7 @@
 Stdlib only. Reads OCS_BASE_URL and OCS_API_KEY from the repo .env
 (or the environment). Never prints the key.
 
-  python3 scripts/demo.py              # health, auth, models, gemma4, queue
+  python3 scripts/demo.py              # health, auth, models, Bonsai, queue
   python3 scripts/demo.py --pause      # wait for Enter between stages
   python3 scripts/demo.py --quality    # also hit the 27B model (slow)
   python3 scripts/demo.py --skip-queue # skip the 7-way concurrency blast
@@ -26,7 +26,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 CTX = ssl.create_default_context()
 
-FAST = "gemma4:26b"
+LANE_B = "bonsai2.5:27b"
 QUALITY = "qwen3.8:27b"
 
 
@@ -108,7 +108,7 @@ def chat_payload(
 def assistant_text(body: bytes) -> str:
     try:
         data = json.loads(body.decode())
-        return data["choices"][0]["message"]["content"].strip()
+        return (data["choices"][0]["message"]["content"] or "").strip()
     except (KeyError, IndexError, json.JSONDecodeError, UnicodeDecodeError):
         return body[:160].decode("utf-8", errors="replace")
 
@@ -198,7 +198,7 @@ def stage_auth() -> None:
                 "Authorization": "Bearer sk-wrong-key",
                 "Content-Type": "application/json",
             },
-            body=chat_payload(FAST, max_tokens=8),
+            body=chat_payload(LANE_B, max_tokens=8),
             timeout=20,
         )
         if status != 401:
@@ -211,34 +211,38 @@ def stage_models() -> None:
     banner("3. OpenAI-compatible /v1/models")
     status, _, body = http("GET", f"{BASE}/models", headers=auth_headers(), timeout=20)
     expect(status, 200, "GET /v1/models")
-    text = body.decode()
-    if FAST not in text or QUALITY not in text:
-        fail("both models listed", text[:200])
+    models = [item["id"] for item in json.loads(body)["data"]]
+    if models.count(LANE_B) != 1 or QUALITY not in models or "gemma4:26b" in models:
+        fail("Rig 1 model IDs", repr(models))
         raise Failed("models")
-    ok(f"lists {FAST} and {QUALITY}")
+    ok(f"lists {LANE_B} and {QUALITY}")
     status, _, _ = http(
         "POST",
         f"{BASE}/chat/completions",
         headers=auth_headers(),
-        body=chat_payload("does-not-exist"),
+        body=chat_payload("gemma4:26b"),
         timeout=20,
     )
-    expect(status, 404, "unknown model → 404 (does not join a lane)")
+    expect(status, 404, "retired Gemma model → 404")
 
 
-def stage_fast() -> None:
-    banner(f"4. Lane B  {FAST}  (4 GPUs)")
+def stage_bonsai() -> None:
+    banner(f"4. Lane B  {LANE_B}  (one GPU)")
     t0 = time.monotonic()
     status, _, body = http(
         "POST",
         f"{BASE}/chat/completions",
         headers=auth_headers(),
-        body=chat_payload(FAST, max_tokens=32, prompt="Say hello in one short sentence."),
-        timeout=60,
+        body=chat_payload(LANE_B, max_tokens=512, prompt="Say hello in one short sentence."),
+        timeout=120,
     )
     dt = time.monotonic() - t0
     expect(status, 200, f"blocking completion in {dt:.1f}s", tok_s(body))
-    print(f"         “{assistant_text(body)[:200]}”")
+    answer = assistant_text(body)
+    if not answer:
+        fail("Bonsai returned answer text")
+        raise Failed("empty Bonsai answer")
+    print(f"         “{answer[:200]}”")
 
 
 def stage_quality() -> None:
@@ -273,7 +277,7 @@ def stage_queue() -> None:
         futs = [
             pool.submit(
                 stream_chat,
-                FAST,
+                LANE_B,
                 max_tokens=160,
                 prompt=prompt,
             )
@@ -343,7 +347,7 @@ def main() -> int:
     run(stage_health)
     run(stage_auth)
     run(stage_models)
-    run(stage_fast)
+    run(stage_bonsai)
     if args.quality:
         run(stage_quality)
     if not args.skip_queue:

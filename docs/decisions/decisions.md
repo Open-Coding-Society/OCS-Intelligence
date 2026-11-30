@@ -22,6 +22,7 @@ Architecture decision records (ADRs): why we chose X over Y, so nobody has to ar
 | [0011](./0011-autoinstall-sticks-for-mac-minis.md) | Flash the Mac minis with autoinstall USB sticks, not netboot or Clonezilla | proposed | 2026-10-27 | no |
 | [0012](./0012-gateway-routes-rig2-with-stored-key.md) | The EC2 gateway routes `qwen3.6:35b-a3b` to Rig 2 with a key it stores, so students need one key | proposed | 2026-10-29 | **yes** (gateway has one rig; Rig 2 is dev/test) |
 | [0013](./0013-ansible-baseline-with-ray-for-mac-minis.md) | One Ansible playbook sets up every Mac mini: Ray 2.60.0 on a uv-managed Python 3.12, Wi-Fi as the main link | proposed | 2026-11-12 | no |
+| [0014](./0014-single-gpu-bonsai.md) | Serve Ternary Bonsai 2.5 27B on one GTX 1070 in lane B | proposed | 2026-11-30 | **yes** (§4, §5 model choice) |
 
 ## Statuses
 

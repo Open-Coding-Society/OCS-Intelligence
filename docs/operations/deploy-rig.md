@@ -89,7 +89,15 @@ install -m 0755 build/bin/llama-server build/bin/llama-bench /opt/llama.cpp/bin/
 /opt/llama.cpp/bin/llama-server --list-devices     # every GPU should appear
 ```
 
-Record the commit (`git rev-parse --short HEAD`). Rig 1 runs `972d231`. **Keep `/opt/llama.cpp/src/build`:** the installed binary's RUNPATH points into it.
+Record the commit (`git rev-parse --short HEAD`). Worker A's recorded commit is `972d231`. **Keep `/opt/llama.cpp/src/build`:** the installed binary's RUNPATH points into it.
+
+### Worker B's PrismML runtime
+
+Bonsai's PTQ1_0 packing uses the [PrismML fork](https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF#which-llamacpp-runs-which-file). [Stage the runtime](../../infra/rig/stage-bonsai.sh) in a separate directory while the existing workers are running:
+
+```bash
+bash infra/rig/stage-bonsai.sh runtime
+```
 
 ## 3. Model files
 
@@ -101,7 +109,11 @@ B=/usr/share/ollama/.ollama/models/blobs
 ln -sf $B/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d /srv/ocs-intelligence/models/qwen3.8-27b-q4_k_m.gguf
 ```
 
-Worker B's model (`gemma4:26b`) is a plain GGUF, not an Ollama blob: `/srv/ocs-intelligence/models/gemma-4-26B-A4B-it-UD-Q4_K_XL.gguf`, the file `infra/rig/worker-b.env.template` points at. Where it was downloaded from wasn't recorded. Download it into that directory (mode `0644`) and check its SHA-256 against its Hugging Face page, as in [switching Rig 2's model](#switching-rig-2s-model).
+The staging script downloads and verifies Worker B's [Bonsai checkpoint](https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/blob/main/Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf) before moving it into place:
+
+```bash
+bash infra/rig/stage-bonsai.sh model
+```
 
 ## 4. Workers
 
@@ -109,7 +121,7 @@ Worker B's model (`gemma4:26b`) is a plain GGUF, not an Ollama blob: `/srv/ocs-i
 openssl rand -hex 24                     # the worker secret; used in 3 env files
 cp infra/rig/worker-a.env.template /etc/ocs-intelligence/worker-a.env
 cp infra/rig/worker-b.env.template /etc/ocs-intelligence/worker-b.env
-# edit both: set WORKER_API_KEY; on a different rig, replace the GPU UUIDs (nvidia-smi -L)
+# set WORKER_API_KEY in both; set Worker B's CUDA_VISIBLE_DEVICES to one GPU UUID
 chmod 0600 /etc/ocs-intelligence/worker-*.env
 cp infra/rig/ocs-llama-a.service infra/rig/ocs-llama-b.service /etc/systemd/system/
 systemctl daemon-reload && systemctl enable ocs-llama-a ocs-llama-b
@@ -119,7 +131,9 @@ curl -H "Authorization: Bearer $WORKER_SECRET" http://127.0.0.1:8081/health
 curl -H "Authorization: Bearer $WORKER_SECRET" http://127.0.0.1:8082/health
 ```
 
-Worker A can take several minutes to load (`TimeoutStartSec=600`). **Gotcha:** this llama.cpp version needs `--flash-attn on`, not a bare `--flash-attn`. The units in `infra/rig/` already have the fix.
+Worker A can take several minutes to load. Worker B's logs should show one visible CUDA device and all model layers offloaded. Confirm the running process uses only the chosen GPU in `nvidia-smi`. Set EC2's `GROUP_B_INFLIGHT` to Worker B's verified slot count.
+
+For an existing Worker B, wait for its slots to go idle and back up its unit and env along with both routing env files. Start Bonsai on port 8082 and exercise it directly before changing the two aliases. Verify the public model list and completions, then remove the retired checkpoint.
 
 ## 5. Orchestrator
 

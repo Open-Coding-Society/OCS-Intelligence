@@ -1,11 +1,11 @@
 ---
 status: current
-last_verified: 2026-09-29
+last_verified: 2026-11-30
 ---
 
 # API reference
 
-The public API is an OpenAI-compatible subset. Checked against the code in `gateway/` and `orchestrator/` on 2026-09-29. For examples, see [using the API](../guides/using-the-api.md). For real recorded responses, see [evidence](../../evidence/evidence.md).
+The public API is an OpenAI-compatible subset. For examples, see [using the API](../guides/using-the-api.md). For live model routing and response checks, see the [Bonsai cutover](../../evidence/captures/2026-11-30-single-gpu-bonsai.md).
 
 **Base URL:** `https://ai.opencodingsociety.com/v1`
 **Auth:** `Authorization: Bearer <OCS_API_KEY>`, one shared student key for now (see [threat model](../security/threat-model.md)).
@@ -23,13 +23,15 @@ Anything else OpenAI offers (embeddings, completions, images, tools, …) isn't 
 
 ## Models
 
+The table reflects the deployment templates. See [status](../status.md) for which versions are live.
+
 | `model` | Worker | Context | Notes |
 |---|---|---:|---|
 | `qwen3.8:27b` | A (Rig 1) | 163840 | A **reasoning model**: it streams hidden `reasoning_content` before `content`, so set `max_tokens` to 80 or more or the answer may be empty. |
-| `gemma4:26b` | B (Rig 1) | 256000 | Mixture-of-experts model (`gemma-4-26B-A4B-it`). About 27 tok/s generation, worker-direct ([evidence](../../evidence/captures/2026-11-03-rig1-speed-tuning.md)). |
+| `bonsai2.5:27b` | B (Rig 1) | 16384 per slot | Ternary Bonsai 2.5 27B, text only. It can emit `reasoning_content` before `content`. |
 | `qwen3.6:35b-a3b` | Rig 2 | 524288, shared by 2 slots | Mixture-of-experts model on all 9 GPUs of Rig 2. |
 
-Context is the `CONTEXT_SIZE` (`--ctx-size`) in the [worker env](./configuration.md#workers-rig-etcocs-intelligenceworker-env); for Rig 2, see [switching the model](../operations/deploy-rig.md#switching-rig-2s-model).
+Context comes from `CONTEXT_SIZE` (`--ctx-size`) in the [worker env](./configuration.md#workers-rig-etcocs-intelligenceworker-env). Worker B divides that total across its slots. For Rig 2, see [switching the model](../operations/deploy-rig.md#switching-rig-2s-model).
 
 ## Responses and errors
 

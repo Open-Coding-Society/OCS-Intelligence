@@ -25,8 +25,8 @@ Never paste the key into issues, PRs, chat logs, or code.
 
 ## Pick a model
 
-- `gemma4:26b` is the general-purpose model on lane B. It generates about 27 tok/s, about three times `qwen3.8:27b` ([evidence](../../evidence/captures/2026-11-03-rig1-speed-tuning.md)).
-- `qwen3.8:27b` is slow (~9 tok/s). It **thinks before answering**, so give it `max_tokens` of 80 or more, or the whole budget can go to hidden `reasoning_content`.
+- `bonsai2.5:27b` is the Worker B model in the deployment templates. Both Bonsai and `qwen3.8:27b` can emit `reasoning_content` before the answer. Give short prompts a `max_tokens` budget of 512 to allow room for both.
+- Check the live IDs with `/v1/models` before configuring a client.
 
 ## curl
 
@@ -42,9 +42,9 @@ One completion:
 curl -sS "$OCS_BASE_URL/chat/completions" \
   -H "Authorization: Bearer $OCS_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"model": "gemma4:26b",
+  -d '{"model": "bonsai2.5:27b",
        "messages": [{"role": "user", "content": "Reply with exactly: ping-ok"}],
-       "max_tokens": 32}'
+       "max_tokens": 512}'
 ```
 
 Add `"stream": true` and `curl -N` to stream tokens as Server-Sent Events.
@@ -55,8 +55,8 @@ The repo has two wrappers that read `.env` for you:
 ./scripts/request.sh "Explain recursion in one sentence."
 ./scripts/request.sh -m qwen3.8:27b --stream "Name two sorting algorithms."
 
-python3 scripts/demo.py --pause     # guided live walkthrough: health, auth, gemma4, 7-way queue
-python3 scripts/demo.py --quality   # also exercises the 27B model
+python3 scripts/demo.py --pause     # guided live walkthrough of Bonsai and the wait line
+python3 scripts/demo.py --quality   # also exercises qwen3.8:27b
 ```
 
 ## Python (OpenAI SDK)
@@ -69,9 +69,9 @@ from openai import OpenAI
 
 client = OpenAI(base_url=os.environ["OCS_BASE_URL"], api_key=os.environ["OCS_API_KEY"])
 reply = client.chat.completions.create(
-    model="gemma4:26b",
+    model="bonsai2.5:27b",
     messages=[{"role": "user", "content": "What is a binary search?"}],
-    max_tokens=120,
+    max_tokens=512,
 )
 print(reply.choices[0].message.content)
 ```
@@ -82,7 +82,7 @@ In Copilot Chat's "Bring your own model" settings, add an OpenAI-compatible prov
 
 - **Base URL:** `https://ai.opencodingsociety.com/v1`
 - **API key:** your `OCS_API_KEY`
-- **Model:** `gemma4:26b`, `qwen3.8:27b` or `qwen3.6:35b-a3b`
+- **Model** from the [API reference](../reference/api.md#models)
 
 > Nobody has signed Copilot Chat in against the API end to end yet ([status](../status.md)). The API path is verified. If you get it working, update this section with the exact menu steps.
 
@@ -98,6 +98,6 @@ The GPUs can only run a few generations at once. Extra requests **wait in line**
 | `401 Invalid API key` | Wrong key | Get the current key from an operator |
 | `404 model_not_found` | Typo in `model` | Use a name from `/v1/models` |
 | `429 rate_limit_exceeded` | Line for that model is full | Wait 15 s and retry, or use the other model |
-| Empty `content` from `qwen3.8:27b`, `finish_reason: length` | Budget used up by reasoning | Raise `max_tokens` |
+| Empty `content` with `finish_reason: length` | Budget used up by reasoning | Raise `max_tokens` |
 | Long wait before the first token | You're in line, or a long 27B job is ahead of you | Wait. There's no queue timeout. |
 | `502` / `503` | Rig or a worker is down | Check [status](../status.md) and tell an operator |

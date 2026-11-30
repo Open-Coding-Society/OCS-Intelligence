@@ -1,5 +1,5 @@
 [Unit]
-Description=OCS llama.cpp worker B - gemma4:26b on 4 GPUs
+Description=OCS llama.cpp worker B - bonsai2.5:27b on one GPU
 After=network-online.target netbird.service
 Wants=network-online.target
 
@@ -7,19 +7,27 @@ Wants=network-online.target
 Type=simple
 EnvironmentFile=/etc/ocs-intelligence/worker-b.env
 UnsetEnvironment=GGML_CUDA_P2P
-ExecStart=/opt/llama.cpp/bin/llama-server \
+ExecStart=/opt/llama.cpp-prism/build/bin/llama-server \
   --host 127.0.0.1 \
   --port 8082 \
   --model ${SPEED_MODEL_GGUF} \
   --alias ${SPEED_MODEL_ID} \
   --api-key ${WORKER_API_KEY} \
   --n-gpu-layers 999 \
-  --split-mode layer \
-  --tensor-split ${TENSOR_SPLIT} \
+  --device CUDA0 \
+  --split-mode none \
   --ctx-size ${CONTEXT_SIZE} \
-  --parallel 2 \
+  --parallel ${PARALLEL} \
   --cont-batching \
-  --flash-attn auto \
+  --flash-attn on \
+  --cache-type-k q8_0 \
+  --cache-type-v q8_0 \
+  --no-kv-unified \
+  --jinja \
+  --temp 1.0 \
+  --top-p 0.95 \
+  --top-k 20 \
+  --min-p 0 \
   --slots \
   --warmup \
   $LLAMA_EXTRA_ARGS

@@ -1,7 +1,7 @@
 """Model table for the two OCS workers.
 
 Intelligence is a published Artificial Analysis score, not something this
-suite measures. Gemma 4 26B has no Intelligence Index pinned here, so it is
+suite measures. Bonsai 2.5 27B has no Intelligence Index pinned here, so it is
 measured for speed but left off the chart.
 """
 
@@ -35,13 +35,13 @@ QWEN38_INTELLIGENCE_NOTE = (
 
 MODELS: tuple[ModelSpec, ...] = (
     ModelSpec(
-        model_id="gemma4:26b",
-        context=256000,
-        temperature=0.0,
-        reasoning=False,
+        model_id="bonsai2.5:27b",
+        context=16384,
+        temperature=1.0,
+        reasoning=True,
         intelligence=None,
         intelligence_note=(
-            "No Artificial Analysis Intelligence Index is pinned for Gemma 4 26B."
+            "No Artificial Analysis Intelligence Index is pinned for Bonsai 2.5 27B."
         ),
     ),
     ModelSpec(

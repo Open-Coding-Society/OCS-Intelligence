@@ -11,19 +11,19 @@ Two `llama-server` processes on Rig 1, each pinned to its own GPU group. Configu
 
 | | Worker A | Worker B |
 |---|---|---|
-| Model | `qwen3.8:27b` (Q4_K_M, ~16.8 GB) | `gemma4:26b` (`gemma-4-26B-A4B-it-UD-Q4_K_XL.gguf`) |
-| GPUs | 4 cards | 4 cards |
-| Context (`CONTEXT_SIZE`) | 163840 | 256000 |
+| Model | `qwen3.8:27b` (Q4_K_M, ~16.8 GB) | `bonsai2.5:27b` (PTQ1_0 MTP) |
+| GPUs | 4 cards | 1 card |
+| Context | See [configuration](../reference/configuration.md#workers-rig-etcocs-intelligenceworker-env) | See [configuration](../reference/configuration.md#workers-rig-etcocs-intelligenceworker-env) |
 | Port | `127.0.0.1:8081` | `127.0.0.1:8082` |
 | Role | Reasoning model | Second model |
 
-The split started as 5 + 2 GPUs with a 0.5B model on Worker B. On 2026-10-16 the rig was changed to 4 + 4 with `gemma4:26b` on Worker B ([status](../status.md)). The GPU counts, context sizes and model above come from the [env templates](../reference/configuration.md#workers-rig-etcocs-intelligenceworker-env); the rest of this page was written for the 5 + 2 split. Before any split, Ollama spread one model across all 7 cards: 6 hops per token, ~12.5 tok/s. Why split at all: [decision 0003](../decisions/0003-5-plus-2-gpu-split.md). Why a sharded 27B instead of one small model per card: [decision 0002](../decisions/0002-sharded-27b-over-per-gpu-replicas.md).
+The table describes the deployment templates. The split started as 5 + 2 GPUs with a 0.5B model on Worker B and moved to 4 + 4 with Gemma in October. The Bonsai configuration uses one GPU from the old Worker B pool. See [status](../status.md) for the live configuration and [decision 0003](../decisions/0003-5-plus-2-gpu-split.md) for the initial split.
 
 ## Runtime: llama.cpp
 
 - **Why llama.cpp:** it still supports Pascal GPUs and serves an OpenAI-style API ([decision 0001](../decisions/0001-llama-cpp-over-vllm.md)).
 - **CUDA 12.6 is required.** CUDA 13 dropped `sm_61`: `nvcc fatal : Unsupported gpu architecture 'compute_61'`.
-- **Build:** from source with `-DCMAKE_CUDA_ARCHITECTURES=61`, commit `972d231` (`0.4.1-dev`), installed to `/opt/llama.cpp/bin/`. Steps: [deploy the rig](../operations/deploy-rig.md).
+- **Build:** both runtimes target `sm_61` with CUDA 12.6. Worker B uses the PrismML build for Bonsai's PTQ1_0 format. See [deploy the rig](../operations/deploy-rig.md#worker-bs-prismml-runtime).
 - **Gotcha:** the installed binary has an absolute RUNPATH into `/opt/llama.cpp/src/build/bin`. Don't delete the build directory.
 - **No NCCL.** The build warned multi-GPU performance will be worse. This is the leading suspect for Worker A's slow speed (below).
 
@@ -31,9 +31,10 @@ The split started as 5 + 2 GPUs with a 0.5B model on Worker B. On 2026-10-16 the
 
 | Flag | Why |
 |---|---|
-| `--split-mode layer --tensor-split …` | Layers are spread evenly across the group's GPUs |
+| `--split-mode layer --tensor-split …` (A) | Spreads layers across Worker A's GPUs |
+| `--split-mode none` (B) | Keeps all Bonsai layers on Worker B's single visible GPU |
 | `--n-gpu-layers 999` | Everything on the GPU |
-| `--parallel 1` (A), `--parallel 2` (B), `--cont-batching` | Slots per worker. The gateway admits 1 (A) or 2 (B) at a time. |
+| `--parallel`, `--cont-batching` | Slots per worker. The [gateway](./gateway.md) matches the count per lane. |
 | `--flash-attn on` | **Must have a value** in this llama.cpp version. A bare `--flash-attn` swallowed `--metrics` as its value and crash-looped the service. |
 | `--api-key ${WORKER_API_KEY}` | Only the orchestrator knows this secret |
 | `--metrics --slots` | Prometheus metrics and slot inspection, for future monitoring |
@@ -45,7 +46,7 @@ The split started as 5 + 2 GPUs with a 0.5B model on Worker B. On 2026-10-16 the
 
 Measured numbers: [deployment log](../../evidence/captures/2026-09-18-rig1-deployment-log.md#measured-performance-live-worker-direct) (worker-direct) and [e2e capture](../../evidence/captures/2026-09-17-public-api-e2e.md) (through the public API). The short version:
 
-- **Worker B (`gemma4:26b`):** 27.4 tok/s generation and about 440 tok/s prefill on a 1.9k-token prompt, worker-direct, 2026-11-03 ([evidence](../../evidence/captures/2026-11-03-rig1-speed-tuning.md)). The 80–97 tok/s in the older logs were measured on the old 0.5B model.
+- **Worker B's historical measurements** are in the [November 3 Gemma capture](../../evidence/captures/2026-11-03-rig1-speed-tuning.md).
 - **Worker A is slower than the baseline.** About 8.6–8.7 tok/s vs 12.5, even though it has fewer hops. A repeat measurement on 2026-11-03 gave the same 8.7 tok/s for free generation (8.3 at 7.8k prompt tokens), and 37.2 tok/s when copying text with speculative decoding on ([evidence](../../evidence/captures/2026-11-03-rig1-speed-tuning.md)). This is an **open issue**. The suspects are the missing NCCL and too few measurements ([status](../status.md#open-issue-worker-a-is-slower-than-baseline)). Research ideas from the deck (slide 20): speculative decoding, quantization levels, YaRN.
 
-`qwen3.8:27b` is a reasoning model. It emits `reasoning_content` before `content`, which uses up `max_tokens` ([API](../reference/api.md#models)).
+Both models can emit `reasoning_content` before the answer. That counts toward `max_tokens` ([API](../reference/api.md#models)).

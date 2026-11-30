@@ -19,7 +19,7 @@ The hard constraints that shape everything:
 
 ## Request path
 
-The full system as one picture, with both rigs, the NetBird rules, and operator access: [pipeline diagram](../visuals/pipeline.png).
+The [historical pipeline diagram](../visuals/pipeline.png) shows both rigs, the NetBird rules, and operator access before the Bonsai rollout.
 
 ```mermaid
 flowchart LR
@@ -34,7 +34,7 @@ flowchart LR
     subgraph rig [GPU rig · NetBird only]
         O[Orchestrator :9000]
         A[Worker A · llama-server<br/>qwen3.8:27b · 4 GPUs]
-        B[Worker B · llama-server<br/>gemma4:26b · 4 GPUs]
+        B[Worker B · llama-server · one GPU in Bonsai config]
         UI[Open WebUI :3000]
     end
     subgraph rig2 [GPU rig 2 · NetBird only]

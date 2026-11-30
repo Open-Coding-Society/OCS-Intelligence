@@ -7,13 +7,13 @@ last_verified: 2026-10-22
 
 The physical rigs and the single source for the GPU inventory. GPU inventories verified with `nvidia-smi` over NetBird SSH on 2026-10-19, the rest of the platform on 2026-10-20, Rig 1's network link on 2026-10-22.
 
-Printable one-page sheets of each rig: [Rig 1](../visuals/rig1.pdf), [Rig 2](../visuals/rig2.pdf). They're generated from [`scripts/visuals/`](../../scripts/visuals/); regenerate them when this page changes.
+Printable sheets of the October hardware inventory are available for [Rig 1](../visuals/rig1.pdf) and [Rig 2](../visuals/rig2.pdf). See [status](../status.md) for live assignments.
 
 ## Rigs
 
 | Rig | Role | State | Cards |
 |---|---|---|---|
-| Rig 1 (`ocs-intelligence-rig`) | Production inference | Serving on all 8 cards (4 per worker) | 8 × GTX 1070 (8 GB). Driver 580.178.04 (DKMS) on kernel 7.0.0-38 (2026-10-19) |
+| Rig 1 (`ocs-intelligence-rig`) | Production inference | See [status](../status.md) | 8 × GTX 1070 (8 GB). Driver 580.178.04 (DKMS) on kernel 7.0.0-38 (2026-10-19) |
 | Rig 2 (`ocs-intelligence-rig2`) | Development and test; proposed to serve students through Open WebUI ([0009](../decisions/0009-rig2-moe-behind-open-webui.md)) | Serving `qwen3.6:35b-a3b` on all 9 cards (2026-10-19). Every card is on PCIe gen 1 ×1 | 9: GPU 0 is a **GTX 1080 Ti** (11 GB, in place of a 1070 that shipped with a broken hybrid fan), GPUs 1–8 are GTX 1070 (8 GB). The ninth card (a 1070) was added 2026-10-19. Driver 580.178.04 (DKMS) on kernel 7.0.0-38 ([evidence](../../evidence/captures/2026-10-19-rig2-ninth-gpu-driver-580.md)) |
 
 > **Card count, resolved.** The 2026-09-18 inventory of Rig 1 showed 7 cards. After the Sprint 3 rewire ([playbook](../../evidence/sprint3/2026-09-28-resolving-both-rigs.md)) all 8 work; the table below is the 2026-10-19 inventory and includes the 8th card (`GPU-4de8c392…`). Indices and bus numbers changed in the rewire, which is why workers pin by UUID.
@@ -61,7 +61,7 @@ Every 1070 on both rigs is an EVGA GTX 1070 FTW Hybrid (`08G-P4-6278`, PCI subsy
 | 6 | `GPU-bc07dc85-473b-9927-538e-986f80b80486` | `0E:00.0` | B |
 | 7 | `GPU-24899ea8-3258-0dd0-5aa4-6ef9104cdc68` | `0F:00.0` | A |
 
-Worker assignment is from each worker's `CUDA_VISIBLE_DEVICES` on 2026-10-19. The 2026-09-18 inventory also recorded topology (`nvidia-smi topo -m`); it hasn't been re-run since the rewire.
+The Worker column shows the October 19 assignments. See [configuration](../reference/configuration.md#workers-rig-etcocs-intelligenceworker-env) for the current worker templates. The September 18 inventory also recorded topology with `nvidia-smi topo -m`.
 
 Workers pin their GPUs by UUID, not index, so re-cabling can't silently reassign cards ([worker env](../reference/configuration.md#workers-rig-etcocs-intelligenceworker-env)).
 

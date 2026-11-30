@@ -18,7 +18,7 @@ First run on Rig 1 on 2026-11-03 ([results](../../evidence/captures/2026-11-03-r
 | Prompt prefill | This is where layer split can use several cards at once (pipeline parallelism), if VRAM allows it | This is probably the biggest gain, and it shortens the wait for the first token |
 | Rig CPU and RAM ([hardware](../architecture/hardware.md#platform)) | Two cores and 16 GB are shared by both workers, the orchestrator, and Open WebUI | Don't let host caches or thread counts fight each other |
 
-`gemma4:26b` isn't bound by the same ceiling. Its A4B name suggests a mixture-of-experts model that reads only part of its weights per token. It generates about [27 tok/s](../../evidence/captures/2026-11-03-rig1-speed-tuning.md).
+In the November 3 comparison, Worker B's Gemma 4 mixture-of-experts model generated about [27 tok/s](../../evidence/captures/2026-11-03-rig1-speed-tuning.md).
 
 ## Before you start
 

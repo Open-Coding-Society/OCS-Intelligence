@@ -69,7 +69,7 @@ Small, and the three tasks build on them.
 | Item | Done when | Source |
 |---|---|---|
 | Targets first | Written targets for classroom users, response time, tokens per second, and error rate, so every benchmark has a mark to hit | Meeting §9.2 |
-| Per-worker baseline | `llama-bench` and the [benchmark](../testing/benchmarks.md) on every worker: Rig 1's new 4 + 4 split (`qwen3.8:27b`, `gemma4:26b`) and Rig 2 (vs. fewer GPUs, `PARALLEL`, `-ub`). Decide on Worker A's speed (fix NCCL or accept the number) | Audit, [status](../status.md#open-issue-worker-a-is-slower-than-baseline), Sprint 4 carry-over |
+| Per-worker baseline | Run `llama-bench` and the [benchmark](../testing/benchmarks.md) on the deployed workers. Decide on Worker A's speed (fix NCCL or accept the number) | Audit, [status](../status.md#open-issue-worker-a-is-slower-than-baseline), Sprint 4 carry-over |
 | Classroom load | Simulated concurrent students through the public API, starting at the charter's 8 sustained, with time to first token, queue wait, and errors recorded | Meeting §3.1, §9; blueprint §11–13 |
 | Latency side by side | The same request timed from a machine on the GPU LAN and from one over the internet | Mortensen, 2026-10-21 |
 | 4 GPUs per host | Current layout vs. 4 GPUs per host under the same load, before any hardware change | Meeting §3.2 |

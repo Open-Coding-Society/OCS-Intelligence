@@ -1,11 +1,11 @@
 ---
 status: current
-last_verified: 2026-11-13
+last_verified: 2026-11-30
 ---
 
 # Status
 
-What is running **right now** and what's broken. This is the only page for time-sensitive state. Everything else lives in the linked docs. EC2 was last checked and changed over NetBird SSH on **2026-10-29** (gateway Rig 2 lane, [evidence](../evidence/captures/2026-10-29-ec2-gateway-rig2-lane.md)). Rig 1 was inspected read-only and Rig 2 was checked and changed over NetBird SSH on **2026-10-19** ([evidence](../evidence/captures/2026-10-19-rig2-ninth-gpu-driver-580.md)). Rig 1's network link was checked read-only on **2026-10-22**. Rig 1's workers were benchmarked and retuned on **2026-11-03** ([evidence](../evidence/captures/2026-11-03-rig1-speed-tuning.md)).
+Rig 1 and EC2 were checked over NetBird SSH on **2026-11-30** for the [Bonsai cutover](../evidence/captures/2026-11-30-single-gpu-bonsai.md). All three public routes answered. The last direct hardware inspection of Rig 2 was on **2026-10-19** ([evidence](../evidence/captures/2026-10-19-rig2-ninth-gpu-driver-580.md)).
 
 **How it works:** [architecture overview](./architecture/overview.md) · **Where things are:** [hosts](./reference/hosts.md), [configuration](./reference/configuration.md), [hardware](./architecture/hardware.md) · **How we got here:** [deployment log](../evidence/captures/2026-09-18-rig1-deployment-log.md) · **What's next:** [roadmap](./project/roadmap.md)
 
@@ -14,15 +14,15 @@ What is running **right now** and what's broken. This is the only page for time-
 | Component | Status |
 |---|---|
 | CUDA 12.6 toolkit on rig (`sm_61`/Pascal support) | ✅ Installed, verified |
-| `llama.cpp` built with CUDA backend | ✅ Built. Rig 1 now has 8 GPUs, driver 580.178.04 (2026-10-19) |
-| Model symlinks (`/srv/ocs-intelligence/models/`) | ✅ Done |
+| `llama.cpp` CUDA runtimes | ✅ Worker B uses a separate PrismML build for Pascal (2026-11-30). See [workers](./architecture/workers.md#runtime-llamacpp) |
+| Model files (`/srv/ocs-intelligence/models/`) | ✅ Bonsai checksum verified and both retired Gemma 4 GGUFs removed (2026-11-30) |
 | Worker A (`qwen3.8:27b`, 4 GPUs, port 8081) | ✅ Running (2026-11-03). 8.7 tok/s generation, about 194 tok/s prefill on a 1.8k-token prompt. Since 2026-11-03: 4 GB prompt cache cap and speculative decoding, 37.2 tok/s when copying text ([evidence](../evidence/captures/2026-11-03-rig1-speed-tuning.md)) |
-| Worker B (`gemma4:26b`, 4 GPUs, port 8082) | ✅ Running (2026-11-03). 27.4 tok/s generation, about 440 tok/s prefill on a 1.9k-token prompt. Since 2026-11-03: 4 GB prompt cache cap ([evidence](../evidence/captures/2026-11-03-rig1-speed-tuning.md)). Replaced the earlier 0.5B model on 2 GPUs on 2026-10-16 (config file date); who changed it isn't recorded. The original 5 + 2 split is kept as history in [0003](./decisions/0003-5-plus-2-gpu-split.md) |
+| Worker B (`bonsai2.5:27b`, 1 GPU, port 8082) | ✅ Running on GPU 4 with two slots of 16,384 tokens each. The former Worker B GPUs 0, 2, and 6 are idle. The requested MTP checkpoint runs with plain decoding because drafting exceeded GPU memory at this slot configuration. [Evidence](../evidence/captures/2026-11-30-single-gpu-bonsai.md) |
 | Ollama (old single-worker path) | 🛑 Stopped (freed for the two new workers) |
 | FastAPI orchestrator (on the rig, `:9000`) | ✅ Running, healthy; routes both models |
 | EC2 admission gateway (`127.0.0.1:9100`) | ✅ Running; auth + wait line, then proxy. Since 2026-10-29 it also routes `qwen3.6:35b-a3b` to Rig 2, sending Rig 2's Open WebUI key, so the one student key reaches all three models ([0012](./decisions/0012-gateway-routes-rig2-with-stored-key.md), [evidence](../evidence/captures/2026-10-29-ec2-gateway-rig2-lane.md)) |
 | EC2 Nginx `/v1/` route | ✅ Live → localhost gateway; `/` still Open WebUI |
-| Open WebUI | ✅ Running (port 3000), version 0.11.3. Two model connections: Rig 1 via the gateway, Rig 2 direct (2026-10-15). Admin password reset 2026-10-15 ([evidence](../evidence/captures/2026-10-15-open-webui-admin-password-reset.md)) |
+| Open WebUI | ✅ Gateway model feed verified on 2026-11-30 with the configured Open WebUI connection. The feed lists Bonsai and both Qwen IDs. Admin password reset recorded on 2026-10-15 ([evidence](../evidence/captures/2026-10-15-open-webui-admin-password-reset.md)) |
 | Rig 2 worker (`qwen3.6:35b-a3b` MoE, all 9 GPUs, port 8081) | ✅ Running, healthy (2026-10-19). ~27.7 tok/s generation, 2 slots × 262k context ([0009](./decisions/0009-rig2-moe-behind-open-webui.md)). Ninth GPU added and driver moved to 580 that day ([evidence](../evidence/captures/2026-10-19-rig2-ninth-gpu-driver-580.md)) |
 | Rig 2 orchestrator (`:9000`, one model) | ✅ Running, ready (2026-10-29). Accepts the Open WebUI key (also used by the EC2 gateway) and a temporary operator key, not the student key |
 | Open WebUI → Rig 2 | ✅ Connected (2026-10-15): second OpenAI connection `http://100.75.127.192:9000/v1` with its own key ([evidence](../evidence/captures/2026-10-15-open-webui-rig2-connection.md)). The team saw all three models in the dropdown as a regular user on 2026-10-16 ([screenshot](../evidence/sprint4/2026-10-16-open-webui-model-picker.png)) |

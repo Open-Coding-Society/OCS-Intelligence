@@ -13,7 +13,7 @@ class Settings:
         if k.strip()
     ]
     GROUP_A_MODEL_ALIAS: str = os.environ.get("GROUP_A_MODEL_ALIAS", "qwen3.8:27b")
-    GROUP_B_MODEL_ALIAS: str = os.environ.get("GROUP_B_MODEL_ALIAS", "gemma4:26b")
+    GROUP_B_MODEL_ALIAS: str = os.environ.get("GROUP_B_MODEL_ALIAS", "bonsai2.5:27b")
     # Optional Rig 2 lane: its own orchestrator, reached with a key stored here, so
     # callers only ever need a PUBLIC_API_KEYS key. Empty RIG2_MODEL_ALIAS = no lane.
     RIG2_MODEL_ALIAS: str = os.environ.get("RIG2_MODEL_ALIAS", "")

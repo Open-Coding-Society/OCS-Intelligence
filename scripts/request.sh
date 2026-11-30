@@ -19,9 +19,9 @@ fi
 : "${OCS_BASE_URL:=https://ai.opencodingsociety.com/v1}"
 : "${OCS_API_KEY:?Set OCS_API_KEY in .env (see .env.example)}"
 
-MODEL="gemma4:26b"
+MODEL="bonsai2.5:27b"
 STREAM=false
-MAX_TOKENS=80
+MAX_TOKENS=512
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
