@@ -49,6 +49,7 @@ Run both `pytest` and `check_docs.py` before you commit.
 ## Rules
 
 - **Never commit secrets.** `.env` is gitignored. Env templates use `CHANGE_ME`. This repo is public.
+- **Never commit Mac mini serial numbers**, in files or commit messages. They live only in the gitignored `infra/macmini/macminis.csv`. Turn on the guard once per clone: `git config core.hooksPath scripts/githooks` ([`no_serials.py`](./scripts/githooks/no_serials.py) blocks the commit).
 - **You can't reach the live machines from here.** The rig and EC2 are reachable only over NetBird with browser SSO ([`docs/guides/netbird-access.md`](./docs/guides/netbird-access.md)). Don't claim a deployed state you haven't seen. Point to `docs/status.md` and its date.
 - **Files in `infra/` mirror what's deployed.** If you change one, the change isn't live until an operator copies it to the host. Say so.
 - **The gateway must run with `--workers 1`.** The wait line lives in process memory, so two workers would mean two separate lines.

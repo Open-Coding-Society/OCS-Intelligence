@@ -91,3 +91,9 @@ Follows the 2026-11-13 entry below.
 - **#18 had the same stuck Wi-Fi as #7.** One failed rejoin on 2026-11-26 05:12 (`TEMP-DISABLED`), then no more attempts; NetBird last saw it that day. With a cable plugged in, `systemctl restart netplan-wpa-wlp2s0` brought it back on `OCS_Intel` at `.249`. The Wi-Fi watchdog is deferred (team, 2026-11-30).
 - **#29–#32 are out of use**, for lack of power cables (team, 2026-11-30). The fleet in use is #0–#28, without #26 (doesn't boot). Twenty are set up: #7–#10, #12–#25, #27, #28. Not set up yet: #0–#6 and #11.
 - **Serials in the public repo:** two full serials had slipped into this log (#26's on 2026-11-17, #7's on 2026-11-30) and were removed. Older commits still contain serials from the early serial-based hostnames; purging them would mean rewriting public history, which is left to the team.
+
+**2026-11-30: serial guard, new stick key, sticks re-copied.**
+- **Serial guard:** `scripts/githooks/no_serials.py` runs as `pre-commit` (the lines a commit adds) and `commit-msg`. It blocks anything shaped `C07R` + 8 characters, and any serial from the local table, in any case. Two placeholders are allowed: the test's fake serial and the history-scrub marker. Turn it on once per clone with `git config core.hooksPath scripts/githooks` (`AGENTS.md`). Tested: a probe file and a probe message with a runtime-built fake serial were both blocked, and there's a unit test.
+- **New stick NetBird key:** `ocs-macminis (14 days)`, 12 uses, for the 8 machines left (#0–#6, #11). Written straight into `.env` as `NETBIRD_MACMINI_STICK_KEY`, never printed. The kit was rebuilt, and two sticks were re-copied with `copy_to_stick.ps1` (24 of 24 files verified, ejected). Sticks not re-copied still hold the expired key.
+- **#11** ran the stick, but the router has seen no DHCP from it on either link. Not diagnosed yet.
+- **#21 dropped off the LAN** after 2026-11-20; probably the stuck-Wi-Fi case.

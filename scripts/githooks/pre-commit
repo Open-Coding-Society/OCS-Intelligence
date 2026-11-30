@@ -1,0 +1,3 @@
+#!/bin/sh
+# Blocks commits that add a Mac mini serial number. See no_serials.py.
+exec python3 "$(git rev-parse --show-toplevel)/scripts/githooks/no_serials.py" diff

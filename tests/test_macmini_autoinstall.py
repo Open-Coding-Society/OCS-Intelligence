@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -226,3 +228,15 @@ def test_fix_stick_hands_over_to_the_kit_and_playbook_resumes_after_local_reboot
     assert "reboot-pending" in base and "meta: end_host" in base
     run = (KIT / "stick" / "run.sh").read_text()
     assert 'rm -f "$B/secrets.env"' in run and "reboot-pending" in run
+
+
+def test_serial_guard_blocks_serials_but_allows_placeholders(tmp_path):
+    hook = KIT.parent.parent / "scripts" / "githooks" / "no_serials.py"
+    fake = "C07R" + "QZ12G1J1"   # built at runtime so this file holds no serial-shaped string
+    for text, rc in [(f"renamed it; serial {fake}\n", 1), (f"lower {fake.lower()}\n", 1),
+                     ("placeholder C07RX0ABG1J1 and C07RXXXXXXXX\n", 0), ("nothing here\n", 0)]:
+        msg = tmp_path / "msg"
+        msg.write_text(text)
+        out = subprocess.run([sys.executable, str(hook), "msg", str(msg)], capture_output=True, text=True)
+        assert out.returncode == rc, (text, out.stderr)
+        assert fake not in out.stderr   # the warning shows only the last 4 characters
