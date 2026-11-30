@@ -75,3 +75,11 @@ Follows the 2026-11-13 entry below.
   - writes to any other drive unless it passes the same USB-stick checks
   It blocks if the hook itself crashes, and was tested with 19 cases. On the user's instruction (2026-11-19), the agent never touches the host disk.
 - **The old copy** of the kit in the user's Downloads folder is no longer updated; the user can delete it. The stick kit now lives only in `infra/macmini/build/stick`.
+
+**2026-11-30: fleet check. 19 Mac minis set up; #13 and #14 finished from the laptop; the stick's NetBird key has expired.**
+- **Done by the stick (2026-11-20):** #8, #9, #12, #15, #16, #17, #19, #20, #21, #22, #23, #24 and #28, about 3–4 min each after the reboot. Also done: one machine whose serial (`…0E0…`) isn't in the table, so it still has its serial name. Before that: #25 (laptop) and #27 (stick).
+- **#13:** failed at `uv pip sync` from silver's wheelhouse (exit 2, after 56 s of downloads). Its wired link had dropped once that boot, most likely the cable pulled mid-download.
+- **#14:** failed at `netbird up` with `DeadlineExceeded`, five times. NetBird connected later on its own.
+- **Fix for both:** a push run from the laptop with `--tags python,netbird,ray_check`, using the non-expiring laptop key. Result: NetBird `100.75.173.65` (#13) and `100.75.215.154` (#14), and the Ray check passed (285). Their leftover `secrets.env` was removed by hand.
+- **Not answering:** #18 (NetBird last seen 2026-11-26). The `…0BT…` machine (serial name, NetBird peer exists, last seen 2026-11-30) answers on neither wired nor Wi-Fi. Not yet set up, or not found: #7, #10, #11 and #29–#32. #26 is dead hardware.
+- **Stick key expired 2026-11-28** after 19 of 33 uses. Any machine set up from the sticks now fails at NetBird. The sticks need a new key and to be re-copied.
