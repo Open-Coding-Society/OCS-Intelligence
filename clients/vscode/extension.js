@@ -7,11 +7,10 @@ const { completionBody, countTokens, toMessages } = require('./messages');
 
 const vendor = 'ocs-intelligence';
 const secretName = 'studentApiKey';
-const model = {
-    ...profile.model,
-    version: '2.5',
+const models = [profile.model, ...profile.additionalModels].map(entry => ({
+    ...entry,
     capabilities: { toolCalling: true, imageInput: false },
-};
+}));
 
 function activate(context) {
     const changes = new vscode.EventEmitter();
@@ -47,7 +46,7 @@ function activate(context) {
             await vscode.window.showErrorMessage('VS Code could not save the OCS key. Unlock your system credential store and try again.');
             return;
         }
-        void vscode.window.showInformationMessage('OCS connected. Select OCS Bonsai in the Copilot Chat model picker.');
+        void vscode.window.showInformationMessage('OCS connected. Select an OCS model in the Copilot Chat model picker.');
     });
 
     const remove = vscode.commands.registerCommand(`${vendor}.disconnect`, async () => {
@@ -63,7 +62,7 @@ function activate(context) {
         onDidChangeLanguageModelChatInformation: changes.event,
 
         async provideLanguageModelChatInformation() {
-            return await context.secrets.get(secretName) ? [model] : [];
+            return await context.secrets.get(secretName) ? models : [];
         },
 
         async provideTokenCount(_model, input, token) {

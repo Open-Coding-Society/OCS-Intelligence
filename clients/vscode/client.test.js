@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const test = require('node:test');
 const { complete, validateConnection } = require('./client');
+const catalog = require('./profile.json');
 
 async function mockEndpoint(t, handler) {
     const server = http.createServer(handler);
@@ -13,8 +14,8 @@ async function mockEndpoint(t, handler) {
         return new Promise(resolve => server.close(resolve));
     });
     return {
+        ...catalog,
         baseUrl: `http://127.0.0.1:${server.address().port}/v1`,
-        model: { id: 'bonsai2.5:27b' },
     };
 }
 
@@ -31,15 +32,25 @@ function event(delta, finishReason = null) {
 }
 
 test('checks model discovery and handles invalid keys and missing models', async t => {
+    const modelByKey = {
+        bonsai: 'bonsai2.5:27b',
+        'qwen-27b': 'qwen3.8:27b',
+        'qwen-35b': 'qwen3.6:35b-a3b',
+        unknown: 'other-model',
+    };
     const profile = await mockEndpoint(t, (request, response) => {
         assert.equal(request.url, '/v1/models');
         const auth = request.headers.authorization;
         response.writeHead(auth === 'Bearer wrong' ? 401 : 200, { 'content-type': 'application/json' });
-        response.end(JSON.stringify({ data: auth === 'Bearer valid' ? [{ id: 'bonsai2.5:27b' }] : [] }));
+        const id = modelByKey[auth.slice('Bearer '.length)];
+        response.end(JSON.stringify({ data: id ? [{ id }] : [] }));
     });
-    await validateConnection(profile, 'valid');
+    for (const key of ['bonsai', 'qwen-27b', 'qwen-35b']) {
+        await validateConnection(profile, key);
+    }
     await assert.rejects(validateConnection(profile, 'wrong'), /rejected the API key/);
-    await assert.rejects(validateConnection(profile, 'no-model'), /Bonsai is unavailable/);
+    await assert.rejects(validateConnection(profile, 'no-model'), /No supported OCS models/);
+    await assert.rejects(validateConnection(profile, 'unknown'), /No supported OCS models/);
 });
 
 test('streams text and assembles interleaved tool calls by index after queue comments', async t => {

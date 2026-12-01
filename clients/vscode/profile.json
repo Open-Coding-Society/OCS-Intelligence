@@ -4,7 +4,26 @@
     "id": "bonsai2.5:27b",
     "name": "OCS Bonsai",
     "family": "bonsai",
+    "version": "2.5",
     "maxInputTokens": 65536,
     "maxOutputTokens": 4096
-  }
+  },
+  "additionalModels": [
+    {
+      "id": "qwen3.8:27b",
+      "name": "OCS Qwen 3.8 27B",
+      "family": "qwen",
+      "version": "3.8",
+      "maxInputTokens": 131072,
+      "maxOutputTokens": 16384
+    },
+    {
+      "id": "qwen3.6:35b-a3b",
+      "name": "OCS Qwen 3.6 35B-A3B",
+      "family": "qwen",
+      "version": "3.6",
+      "maxInputTokens": 128000,
+      "maxOutputTokens": 16000
+    }
+  ]
 }

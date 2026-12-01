@@ -1,8 +1,8 @@
 {
   "name": "ocs-intelligence",
   "displayName": "OCS Intelligence",
-  "description": "Use OCS Bonsai in VS Code chat and Copilot Agent mode.",
-  "version": "0.1.0",
+  "description": "Use OCS Intelligence models in VS Code chat and Copilot Agent mode.",
+  "version": "0.2.0",
   "publisher": "open-coding-society",
   "engines": {
     "vscode": "^1.148.0"
