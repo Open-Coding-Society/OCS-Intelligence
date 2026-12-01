@@ -17,7 +17,20 @@ STATE=/var/lib/ocs-release-upgrade
 exec >>"$LOG" 2>&1
 mkdir -p "$STATE"
 say() { echo "== $(date '+%F %T') $*"; }
-done_() { say "$*"; systemctl disable ocs-release-upgrade.service; exit 0; }
+# Success leaves no trace but the log: the unit, this script and its state go.
+# A STOPPED run keeps everything, for looking into.
+cleanup() {
+    systemctl disable ocs-release-upgrade.service
+    rm -f /etc/systemd/system/ocs-release-upgrade.service /usr/local/sbin/ocs-release-upgrade
+    rm -rf "$STATE"
+    systemctl daemon-reload
+    say "removed the service, its script and its state; this log is all that's left"
+}
+done_() {
+    say "$*"
+    case "$*" in DONE*) cleanup;; *) systemctl disable ocs-release-upgrade.service;; esac
+    exit 0
+}
 reboot_() {
     n=$(( $(cat "$STATE/reboots" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$STATE/reboots"
     [ "$n" -gt 3 ] && done_ "STOPPED: asked to reboot $n times; something is wrong, see above"
