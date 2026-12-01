@@ -52,7 +52,7 @@ This is the one thing standing between "technically works" and "actually done." 
 - **Open WebUI** (2026-10-15) has two enabled OpenAI connections. `https://ai.opencodingsociety.com/v1` serves Rig 1's models through the EC2 gateway and wait line. `http://100.75.127.192:9000/v1` serves Rig 2's model straight from its orchestrator, **skipping the wait line**. Since 2026-10-29 the gateway connection offers `qwen3.6:35b-a3b` too; which one Open WebUI uses depends on connection order (not checked). Its Ollama connections are disabled. Open WebUI 0.11.3 keeps only the **first** connection that offers a given model ID, so two rigs serving the same model name would never load-balance there.
 - Rig port 9000 is reachable over NetBird from EC2 and `outbound-only` operator peers only (NetBird policies applied 2026-10-15, [evidence](../evidence/captures/2026-10-15-netbird-access-policies.md)). Operators can still skip the wait line.
 - **Installed package versions:** the rig orchestrator runs on Ubuntu's `python3-fastapi` 0.101.0, `python3-uvicorn` 0.27.1, and `python3-httpx` 0.26.0 (PyPI is unreachable from the rig). The EC2 gateway venv came from PyPI (FastAPI 0.141.1).
-- **Copilot Chat** hasn't been signed in from a student machine yet. The API path is verified.
+- **Coding clients** completed a scratch edit through the public endpoint. See [Coding with OCS](./guides/coding-with-ocs.md) for setup and verification results.
 
 ## Next steps
 
@@ -62,7 +62,6 @@ In rough priority order. The full list is in the [roadmap](./project/roadmap.md#
 1. **NCCL / Worker A throughput:** deferred.
 2. **Per-student API keys:** still one shared Bearer key. Needed so one laptop can't fill the wait line.
 3. **Housekeeping:** `apt-get clean` on the rig.
-4. **Copilot Chat** from a student machine ([using the API](./guides/using-the-api.md)).
 
 ## Updating this page
 

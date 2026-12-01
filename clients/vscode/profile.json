@@ -1,0 +1,10 @@
+{
+  "baseUrl": "https://ai.opencodingsociety.com/v1",
+  "model": {
+    "id": "bonsai2.5:27b",
+    "name": "OCS Bonsai",
+    "family": "bonsai",
+    "maxInputTokens": 65536,
+    "maxOutputTokens": 4096
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "name": "ocs-intelligence",
+  "displayName": "OCS Intelligence",
+  "description": "Use OCS Bonsai in VS Code chat and Copilot Agent mode.",
+  "version": "0.1.0",
+  "publisher": "open-coding-society",
+  "engines": {
+    "vscode": "^1.148.0"
+  },
+  "categories": [
+    "AI"
+  ],
+  "keywords": [
+    "language-models",
+    "copilot"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Open-Coding-Society/OCS-Intelligence.git",
+    "directory": "clients/vscode"
+  },
+  "extensionKind": [
+    "ui"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguageModelChatProvider:ocs-intelligence"
+  ],
+  "contributes": {
+    "languageModelChatProviders": [
+      {
+        "vendor": "ocs-intelligence",
+        "displayName": "OCS Intelligence"
+      }
+    ],
+    "commands": [
+      {
+        "command": "ocs-intelligence.connect",
+        "title": "OCS Intelligence: Connect"
+      },
+      {
+        "command": "ocs-intelligence.disconnect",
+        "title": "OCS Intelligence: Remove API Key"
+      }
+    ]
+  },
+  "scripts": {
+    "test": "node --test",
+    "package": "npx --yes @vscode/vsce@4.1.1 package --skip-license"
+  },
+  "dependencies": {
+    "js-tiktoken": "1.0.21",
+    "undici": "7.30.2"
+  }
+}

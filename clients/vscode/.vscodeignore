@@ -1,0 +1,6 @@
+*.vsix
+*.test.js
+package-lock.json
+node_modules/js-tiktoken/dist/index.*
+node_modules/js-tiktoken/dist/ranks/*
+!node_modules/js-tiktoken/dist/ranks/o200k_base.cjs
