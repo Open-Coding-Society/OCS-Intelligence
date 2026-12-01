@@ -28,10 +28,10 @@ The table reflects the deployment templates. See [status](../status.md) for whic
 | `model` | Worker | Context | Notes |
 |---|---|---:|---|
 | `qwen3.8:27b` | A (Rig 1) | 163840 | A **reasoning model**: it streams hidden `reasoning_content` before `content`, so set `max_tokens` to 80 or more or the answer may be empty. |
-| `bonsai2.5:27b` | B (Rig 1) | 16384 per slot | Ternary Bonsai 2.5 27B, text only. It can emit `reasoning_content` before `content`. |
+| `bonsai2.5:27b` | B (Rig 1) | 81920 | Ternary Bonsai 2.5 27B, text only. It can emit `reasoning_content` before `content`. |
 | `qwen3.6:35b-a3b` | Rig 2 | 524288, shared by 2 slots | Mixture-of-experts model on all 9 GPUs of Rig 2. |
 
-Context comes from `CONTEXT_SIZE` (`--ctx-size`) in the [worker env](./configuration.md#workers-rig-etcocs-intelligenceworker-env). Worker B divides that total across its slots. For Rig 2, see [switching the model](../operations/deploy-rig.md#switching-rig-2s-model).
+Context comes from `CONTEXT_SIZE` (`--ctx-size`) in the [worker env](./configuration.md#workers-rig-etcocs-intelligenceworker-env). Worker B uses its full context for one request at a time. For Rig 2, see [switching the model](../operations/deploy-rig.md#switching-rig-2s-model).
 
 ## Responses and errors
 

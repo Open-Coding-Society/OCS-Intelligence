@@ -23,7 +23,7 @@ class Settings:
     RIG2_UPSTREAM_API_KEY: str = os.environ.get("RIG2_UPSTREAM_API_KEY", "")
     RIG2_INFLIGHT: int = int(os.environ.get("RIG2_INFLIGHT", "2"))
     GROUP_A_INFLIGHT: int = int(os.environ.get("GROUP_A_INFLIGHT", "1"))
-    GROUP_B_INFLIGHT: int = int(os.environ.get("GROUP_B_INFLIGHT", "2"))
+    GROUP_B_INFLIGHT: int = int(os.environ.get("GROUP_B_INFLIGHT", "1"))
     MAX_WAITERS_PER_WORKER: int = int(os.environ.get("MAX_WAITERS_PER_WORKER", "4"))
     KEEPALIVE_INTERVAL: float = float(
         os.environ.get("KEEPALIVE_INTERVAL_SECONDS", "15")

@@ -20,8 +20,8 @@ ExecStart=/opt/llama.cpp-prism/build/bin/llama-server \
   --parallel ${PARALLEL} \
   --cont-batching \
   --flash-attn on \
-  --cache-type-k q8_0 \
-  --cache-type-v q8_0 \
+  --cache-type-k q4_0 \
+  --cache-type-v q4_0 \
   --no-kv-unified \
   --jinja \
   --temp 1.0 \

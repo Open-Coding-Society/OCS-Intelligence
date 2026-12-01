@@ -7,7 +7,7 @@ Stdlib only. Reads OCS_BASE_URL and OCS_API_KEY from the repo .env
   python3 scripts/demo.py              # health, auth, models, Bonsai, queue
   python3 scripts/demo.py --pause      # wait for Enter between stages
   python3 scripts/demo.py --quality    # also hit the 27B model (slow)
-  python3 scripts/demo.py --skip-queue # skip the 7-way concurrency blast
+  python3 scripts/demo.py --skip-queue # skip the 6-way concurrency check
 """
 
 from __future__ import annotations
@@ -266,14 +266,15 @@ def stage_quality() -> None:
 
 
 def stage_queue() -> None:
-    banner("6. Classroom stampede — 7 Copilot tabs on lane B")
-    print("         Lane B: 2 running + 4 waiting = 6. The 7th must 429.")
+    banner("6. Lane B concurrency check")
+    print("         Lane B has one running slot and four waiting spots.")
+    requests = 6
     prompt = (
         "Write a long detailed essay about the history of mathematics. Keep going."
     )
     results: list[tuple[int, float, bool]] = []
     t0 = time.monotonic()
-    with ThreadPoolExecutor(max_workers=7) as pool:
+    with ThreadPoolExecutor(max_workers=requests) as pool:
         futs = [
             pool.submit(
                 stream_chat,
@@ -281,7 +282,7 @@ def stage_queue() -> None:
                 max_tokens=160,
                 prompt=prompt,
             )
-            for _ in range(7)
+            for _ in range(requests)
         ]
         for i, fut in enumerate(as_completed(futs), start=1):
             status, body, queued, dt = fut.result()
@@ -296,10 +297,10 @@ def stage_queue() -> None:
     n429 = sum(1 for s, _, _ in results if s == 429)
     elapsed = time.monotonic() - t0
     detail = f"{n200} served, {n429} rejected, wall {elapsed:.1f}s"
-    if n200 == 6 and n429 == 1:
-        ok("exactly six in the system, seventh 429", detail)
+    if n200 == requests - 1 and n429 == 1:
+        ok("sixth request returned 429", detail)
         return
-    fail("queue math", f"wanted 6×200 + 1×429, got {detail}")
+    fail("queue math", f"wanted {requests - 1}×200 + 1×429, got {detail}")
     raise Failed("queue")
 
 
@@ -318,7 +319,7 @@ def main() -> int:
     parser.add_argument(
         "--skip-queue",
         action="store_true",
-        help="skip the 7-way concurrency blast",
+        help="skip the six-request concurrency check",
     )
     args = parser.parse_args()
 

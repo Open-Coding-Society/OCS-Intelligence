@@ -61,10 +61,10 @@ Close the tab and you leave the line. You do not keep a GPU slot warm for a ghos
 
 Rig 1 has two independent lanes. The table reflects the deployment templates.
 
-| Lane | Model | GPUs | In flight | Waiting | Total HTTP connections | 7th / 6th request |
+| Lane | Model | GPUs | In flight | Waiting | Total HTTP connections | First rejected request |
 |---|---|---|---:|---:|---:|---|
 | A | `qwen3.8:27b` | 4 | **1** | **4** | 5 | 6th → 429 |
-| B | `bonsai2.5:27b` | 1 | **2** | **4** | 6 | 7th → 429 |
+| B | `bonsai2.5:27b` | 1 | **1** | **4** | 5 | 6th → 429 |
 
 Historical live check on September 18 ([evidence](../../evidence/captures/2026-09-18-gateway-concurrency.md)):
 

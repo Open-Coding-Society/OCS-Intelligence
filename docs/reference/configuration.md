@@ -30,7 +30,7 @@ Template: [`infra/ec2/gateway.env.template`](../../infra/ec2/gateway.env.templat
 | `GROUP_A_MODEL_ALIAS` | `qwen3.8:27b` | Model name for lane A |
 | `GROUP_B_MODEL_ALIAS` | `bonsai2.5:27b` | Model name for lane B. Set it empty (`GROUP_B_MODEL_ALIAS=`) for no lane B (Rig 2) |
 | `GROUP_A_INFLIGHT` | `1` | Lane A requests running at once |
-| `GROUP_B_INFLIGHT` | `2` | Lane B requests running at once |
+| `GROUP_B_INFLIGHT` | `1` | Lane B requests running at once |
 | `MAX_WAITERS_PER_WORKER` | `4` | Waiting requests per lane before a 429 |
 | `KEEPALIVE_INTERVAL_SECONDS` | `15` | How often waiting streams get `: queued` |
 | `CONNECT_TIMEOUT_SECONDS` | `5` | Connect timeout to the orchestrator |
@@ -57,7 +57,7 @@ Templates: [`infra/rig/orchestrator.env.template`](../../infra/rig/orchestrator.
 | `QUEUE_CAPACITY_PER_WORKER` | `16` | In-flight count above which the orchestrator returns 429 |
 | `CONNECT_TIMEOUT_SECONDS` | `5` | Connect timeout to workers |
 | `RESPONSE_HEADER_TIMEOUT_SECONDS` | `600` | Read timeout for blocking requests |
-| `STREAM_IDLE_TIMEOUT_SECONDS` | `300` | Read timeout between stream chunks |
+| `STREAM_IDLE_TIMEOUT_SECONDS` | `300` (Rig 1 sets `3600`) | Worker HTTP read timeout. Rig 1's larger value gives long prompts time to prefill. |
 | `HEALTH_INTERVAL_SECONDS` | `5` | Worker health poll interval |
 
 ## Workers (rig, `/etc/ocs-intelligence/worker-*.env`)
@@ -69,10 +69,10 @@ Templates: [`infra/rig/worker-a.env.template`](../../infra/rig/worker-a.env.temp
 | `CUDA_VISIBLE_DEVICES` | GPUs 1, 3, 5, 7 by UUID | GPU 4 by UUID | Which cards the worker can use ([UUIDs](../architecture/hardware.md)) |
 | `DEFAULT_MODEL_GGUF` / `SPEED_MODEL_GGUF` | `…/qwen3.8-27b-q4_k_m.gguf` | `…/Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf` | Model file |
 | `DEFAULT_MODEL_ID` / `SPEED_MODEL_ID` | `qwen3.8:27b` | `bonsai2.5:27b` | `--alias`, the public model name |
-| `CONTEXT_SIZE` | `163840` | `32768` | Total `--ctx-size` across slots |
-| `PARALLEL` | Fixed at one in the unit | `2` | Match Worker B's slot count to `GROUP_B_INFLIGHT` on EC2 |
+| `CONTEXT_SIZE` | `163840` | `81920` | Total `--ctx-size` across slots |
+| `PARALLEL` | Fixed at one in the unit | `1` | Match Worker B's slot count to `GROUP_B_INFLIGHT` on EC2 |
 | `TENSOR_SPLIT` | `1,1,1,1` | — | `--tensor-split` across Worker A's visible GPUs |
-| `LLAMA_EXTRA_ARGS` | `--cache-ram 4096 --spec-type ngram-mod --spec-ngram-mod-n-match 24 --spec-ngram-mod-n-min 48 --spec-ngram-mod-n-max 64` | `--cache-ram 4096` | Extra `llama-server` flags, split into separate arguments. Chosen by measurement ([evidence](../../evidence/captures/2026-11-03-rig1-speed-tuning.md)) |
+| `LLAMA_EXTRA_ARGS` | `--cache-ram 4096 --spec-type ngram-mod --spec-ngram-mod-n-match 24 --spec-ngram-mod-n-min 48 --spec-ngram-mod-n-max 64` | `--cache-ram 4096 --ubatch-size 256` | Extra `llama-server` flags split into separate arguments |
 | `WORKER_API_KEY` | secret | same secret | `--api-key` |
 
-Both units set `--n-gpu-layers 999 --cont-batching --slots --warmup`. Worker A uses a layer split. Worker B selects its visible `CUDA0` device with `--split-mode none`, Flash Attention, and a `q8_0` KV cache. See [workers](../architecture/workers.md) for the runtime and configuration rationale.
+Both units set `--n-gpu-layers 999 --cont-batching --slots --warmup`. Worker A uses a layer split. Worker B selects its visible `CUDA0` device with `--split-mode none`, Flash Attention, and a `q4_0` KV cache. See [workers](../architecture/workers.md) for the runtime and configuration rationale.

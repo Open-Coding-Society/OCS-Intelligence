@@ -61,7 +61,7 @@ Don't edit other vhosts on the box.
 ```bash
 curl -sS https://ai.opencodingsociety.com/healthz                # {"status":"ok"}
 curl -sS -o /dev/null -w "%{http_code}\n" https://ai.opencodingsociety.com/v1/models   # 401
-python3 scripts/demo.py        # from your machine: auth, completion, 7-way queue → one 429
+python3 scripts/demo.py        # from your machine: auth, completion, six-way queue → one 429
 ```
 
 Save the results as a new file in [`evidence/`](../../evidence/evidence.md).
