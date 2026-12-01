@@ -61,7 +61,8 @@ Read from the router over SSH on 2026-11-13 (firmware 4.9.0), nothing changed:
   - `--apply` backs up, adds only its own sections (`ocs_mmN_wired`, `ocs_mmN_wifi`), verifies, and prints the undo command.
   - Each `--apply` takes a timestamped backup on the router (`/root/dhcp.backup-<date>`) and prints the undo command.
   - A Mac mini doesn't move by itself until a reboot: `networkctl renew` gets a NAK and networkd keeps the old address. Use `sudo networkctl reconfigure <iface>` (it drops the address for a few seconds).
-  - Status: #25 applied 2026-11-13 (`.35` wired, `.75` Wi-Fi). The rest go in once each machine is on the network, because their MACs are read from the scan.
+  - Status (2026-12-01): applied for all 27 set-up Mac minis (#1–#25, #27, #28), and every one answers on its `.50+N` Wi-Fi address (#25 on wired `.35`, wired first). #26's wired entry points at its replacement (Post-it 31); its Wi-Fi entry still has the dead machine's MAC until the replacement is scanned with Wi-Fi up and `--apply` is rerun.
+  - The entries go to the router on stdin (`sh -s`, with `set -e` before the commit). The router's SSH server drops a long command line: the first fleet-wide apply, ~13 KB, broke the pipe and changed nothing (2026-12-01).
 - **Router clock:** it read July 3 on 2026-11-13, so it isn't keeping time (not investigated). Widening the LAN to a /23 or /22 would give more room, but it isn't needed (31 × 2 = 62 addresses) and would change every device on the LAN.
 
 - **Single points of failure** ([routing playbook](../../evidence/sprint4/2026-10-22-rig-routing.md#open-items)): the Mac mini, the pinned school access point, its out-of-tree `wl` Wi-Fi driver, and EC2.

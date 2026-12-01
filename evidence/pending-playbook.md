@@ -123,3 +123,11 @@ Follows the 2026-11-13 entry below.
   - The kit in `build/stick` has the new table. Sticks already copied still name it `-31`, so rename it afterwards if needed.
   - The router's #26 reservations (`.36`/`.76`) still point at the dead machine's MACs. They need updating before the next `reservations.py --apply`, and that changes existing router entries, so ask first.
 - **Fleet target:** 28 nodes (#1–#28) plus the `mastermac` (#0). #29 and #30 are out of use.
+
+**2026-12-01: DHCP reservations for the whole fleet; every Mac mini on its fixed address.**
+- **Dry run:** `reservations.py` found 55 entries: wired and Wi-Fi for 27 machines, plus wired for the new #26 (Post-it 31, mid-setup, found by its serial). No clashes.
+- **First `--apply` failed:** it took its backup, then `router command failed (255): client_loop: send disconnect: Broken pipe`. The ~13 KB uci script was sent as one SSH command line, which the router's SSH server drops. Checked afterwards: still the original 6 `ocs_mm` sections and 0 pending uci changes, so nothing was applied. (The 6-entry applies before were short enough.)
+- **Fix:** `router()` now sends long scripts on stdin (`ssh … 'sh -s'`) with `set -e` before `uci commit`, so a failing `uci set` stops before anything is committed. Tested with a 16 KB read-only script first. Then `--apply`: backup `/root/dhcp.backup-2026-12-01-101928`, **55 of 55 entries verified**.
+- **Router afterwards:** 58 host sections (56 `ocs_mm` plus the 2 rigs, `.112`/`.213`, untouched), pool unchanged (`.100`–`.249`), 0 pending changes, dnsmasq running, HTTPS out OK.
+- **Moving the machines:** a small script ran `networkctl reconfigure` in the background only on interfaces whose address differed from the reservation. #2–#4 went first as a test, then the other 22 (#25 and #27 were already right; the new #26 was skipped). After 20 s, **all 27 answered SSH on their fixed address** (`.50+N` Wi-Fi; #25 on `.35` wired), and NetBird showed all 27 connected. No machine got its Wi-Fi stuck.
+- **Still to do:** the new #26 had its number file set to 26 before its kernel reboot, so it should come up as `ocs-intelligence-macmini-26`. Its Wi-Fi entry still has the dead #26's MAC; rerun `--apply` once its Wi-Fi is up.

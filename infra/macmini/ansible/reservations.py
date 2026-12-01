@@ -59,13 +59,16 @@ def uci_script(es: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def router(cmd: str) -> str:
+def router(cmd: str, script: str | None = None) -> str:
+    """Run cmd on the router. A long script goes in on stdin (cmd 'sh -s'): the router's
+    SSH server drops a long command line (2026-12-01: 55 entries, ~13 KB, broke the pipe)."""
     pw = next((l.split("=", 1)[1] for l in ENV.read_text().splitlines()
                if l.startswith("FLINT_ADMIN_PASSWORD=")), "")
     if not pw or "CHANGE_ME" in pw:
         sys.exit(f"FLINT_ADMIN_PASSWORD is not set in {ENV}")
     r = subprocess.run(["sshpass", "-e", "ssh", "-o", "PubkeyAuthentication=no", "-o", "ConnectTimeout=5",
-                        ROUTER, cmd], capture_output=True, text=True, env={**os.environ, "SSHPASS": pw})
+                        ROUTER, cmd], input=script, capture_output=True, text=True,
+                       env={**os.environ, "SSHPASS": pw})
     if r.returncode:
         sys.exit(f"router command failed ({r.returncode}): {r.stderr.strip()}")
     return r.stdout
@@ -117,7 +120,8 @@ def main() -> None:
         return
     stamp = datetime.datetime.now().strftime("%Y-%m-%d-%H%M%S")
     print(router(f"uci export dhcp > /root/dhcp.backup-{stamp} && echo backup /root/dhcp.backup-{stamp}").strip())
-    router(uci_script(es) + "\nuci commit dhcp\n/etc/init.d/dnsmasq reload")
+    # set -e: stop at the first failing uci command, before commit, so nothing half-applies.
+    router("sh -s", "set -e\n" + uci_script(es) + "\nuci commit dhcp\n/etc/init.d/dnsmasq reload\n")
     after = existing(router("uci show dhcp"))
     applied = {c["section"]: c for c in after}
     for e in es:
