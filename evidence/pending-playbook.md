@@ -117,3 +117,9 @@ Follows the 2026-11-13 entry below.
 - **#1** failed again, the same way as #4: Wi-Fi associated but the router unreachable, and Wi-Fi was the preferred route. Its number file was also empty: the stick had been rerun on it, and the sticks' table still had the misread serial. Over its cable: number file set to 1, `netplan-wpa-wlp2s0` restarted (router reachable, PyPI 200), tries reset, service restarted. `DONE` 1.5 min later.
 - **Fleet now:** 27 set up (#1–#25, #27, #28). Not set up: #0 (`mastermac`). Dead: #26 and the original #11. Out: #29–#31 (no power cables).
 - **The `wl` Wi-Fi issue has hit four machines:** #7 and #18 (no rejoin), #4 and #1 (associated, router unreachable). Each was fixed by restarting `wpa_supplicant`. This is the case for the watchdog.
+- **Post-it 31 becomes #26** (team, 2026-12-01), replacing the original #26 (doesn't boot since 2026-11-18). This mirrors 32 → 11:
+  - In the local table, the dead #26's row was retired (no comma) and #31's serial mapped to 26. Checked: a stick-style lookup gives 26 for #31's serial, and nothing for the dead #26's.
+  - The dead machine's NetBird peer was renamed `ocs-intelligence-macmini-26-dead` (offline since 2026-11-18, still `100.75.176.246`) rather than deleted, which frees the name.
+  - The kit in `build/stick` has the new table. Sticks already copied still name it `-31`, so rename it afterwards if needed.
+  - The router's #26 reservations (`.36`/`.76`) still point at the dead machine's MACs. They need updating before the next `reservations.py --apply`, and that changes existing router entries, so ask first.
+- **Fleet target:** 28 nodes (#1–#28) plus the `mastermac` (#0). #29 and #30 are out of use.
