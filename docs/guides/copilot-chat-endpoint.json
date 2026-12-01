@@ -20,7 +20,7 @@
                 "url": "https://ai.opencodingsociety.com/v1",
                 "toolCalling": true,
                 "vision": false,
-                "maxInputTokens": 12288,
+                "maxInputTokens": 77824,
                 "maxOutputTokens": 4096
             },
             {

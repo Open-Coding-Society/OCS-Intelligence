@@ -84,6 +84,8 @@ In Copilot Chat's "Bring your own model" settings, add an OpenAI-compatible prov
 - **API key:** your `OCS_API_KEY`
 - **Model** from the [API reference](../reference/api.md#models)
 
+Use the Bonsai token limits in the [Copilot configuration sample](./copilot-chat-endpoint.json). Start a new chat after saving the model configuration.
+
 > Nobody has signed Copilot Chat in against the API end to end yet ([status](../status.md)). The API path is verified. If you get it working, update this section with the exact menu steps.
 
 ## When the class is busy
@@ -97,6 +99,7 @@ The GPUs can only run a few generations at once. Extra requests **wait in line**
 | `401 Missing or invalid authorization` | No `Authorization: Bearer` header | Load `.env`, check the header |
 | `401 Invalid API key` | Wrong key | Get the current key from an operator |
 | `404 model_not_found` | Typo in `model` | Use a name from `/v1/models` |
+| Copilot reports `No lowest priority node found` | Its prompt builder ran out of input space | Verify the Bonsai token limits against the [Copilot sample](./copilot-chat-endpoint.json). In Agent mode, remove unused tools and attachments. |
 | `429 rate_limit_exceeded` | Line for that model is full | Wait 15 s and retry, or use the other model |
 | Empty `content` with `finish_reason: length` | Budget used up by reasoning | Raise `max_tokens` |
 | Long wait before the first token | You're in line, or a long 27B job is ahead of you | Wait. There's no queue timeout. |

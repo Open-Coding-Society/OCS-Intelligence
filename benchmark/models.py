@@ -36,7 +36,7 @@ QWEN38_INTELLIGENCE_NOTE = (
 MODELS: tuple[ModelSpec, ...] = (
     ModelSpec(
         model_id="bonsai2.5:27b",
-        context=16384,
+        context=81920,
         temperature=1.0,
         reasoning=True,
         intelligence=None,
