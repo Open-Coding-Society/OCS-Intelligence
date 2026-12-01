@@ -110,3 +110,10 @@ Follows the 2026-11-13 entry below.
   - Fix: `systemctl restart netplan-wpa-wlp2s0` over the cable brought it back (router `REACHABLE`, PyPI 200). Then the tries counter was reset and the service restarted, and it reached `DONE` in about 1.5 min.
 - **Pattern:** this is a third Wi-Fi failure mode for the `wl` driver, after the two stuck rejoins (#7, #18): associated but passing no traffic to the router. Each time, restarting `wpa_supplicant` fixed it. A watchdog that checks the router answers over Wi-Fi, not just that Wi-Fi is associated, would cover all three. Deferred by the team.
 - **#1 (`RX055…`) was misread in the table** as `RX05S…`, so its stick printed "serial not found". It was renamed `ocs-intelligence-macmini-1` mid-run, before NetBird, and its real serial was added to the local table.
+
+**2026-12-01: 27 Mac minis set up (#1–#25, #27, #28).**
+- **#2, #3, #5 and #6** finished by the stick alone (#6 after its loose cable was reseated). **#4** finished after a Wi-Fi restart (above).
+- **#32 → #11:** the Post-it 32 machine finished by the stick as `ocs-intelligence-macmini-32` (12-01, about 2 min after the reboot). It was then renamed `ocs-intelligence-macmini-11` with `--tags hostname -e macmini_number=11`, plus its number file and its NetBird peer (`100.75.94.246`, after checking no `-11` peer existed).
+- **#1** failed again, the same way as #4: Wi-Fi associated but the router unreachable, and Wi-Fi was the preferred route. Its number file was also empty: the stick had been rerun on it, and the sticks' table still had the misread serial. Over its cable: number file set to 1, `netplan-wpa-wlp2s0` restarted (router reachable, PyPI 200), tries reset, service restarted. `DONE` 1.5 min later.
+- **Fleet now:** 27 set up (#1–#25, #27, #28). Not set up: #0 (`mastermac`). Dead: #26 and the original #11. Out: #29–#31 (no power cables).
+- **The `wl` Wi-Fi issue has hit four machines:** #7 and #18 (no rejoin), #4 and #1 (associated, router unreachable). Each was fixed by restarting `wpa_supplicant`. This is the case for the watchdog.
