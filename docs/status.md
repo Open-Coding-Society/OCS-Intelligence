@@ -5,7 +5,7 @@ last_verified: 2026-11-30
 
 # Status
 
-Rig 1 and EC2 were checked over NetBird SSH on **2026-11-30** for the [Bonsai cutover](../evidence/captures/2026-11-30-single-gpu-bonsai.md). All three public routes answered. The last direct hardware inspection of Rig 2 was on **2026-10-19** ([evidence](../evidence/captures/2026-10-19-rig2-ninth-gpu-driver-580.md)).
+Rig 1 and EC2 were checked over NetBird SSH on **2026-11-30** for the [Bonsai cutover](../evidence/captures/2026-11-30-single-gpu-bonsai.md) and [context expansion](../evidence/captures/2026-11-30-bonsai-context-expansion.md). The last direct hardware inspection of Rig 2 was on **2026-10-19** ([evidence](../evidence/captures/2026-10-19-rig2-ninth-gpu-driver-580.md)).
 
 **How it works:** [architecture overview](./architecture/overview.md) · **Where things are:** [hosts](./reference/hosts.md), [configuration](./reference/configuration.md), [hardware](./architecture/hardware.md) · **How we got here:** [deployment log](../evidence/captures/2026-09-18-rig1-deployment-log.md) · **What's next:** [roadmap](./project/roadmap.md)
 
@@ -17,7 +17,7 @@ Rig 1 and EC2 were checked over NetBird SSH on **2026-11-30** for the [Bonsai cu
 | `llama.cpp` CUDA runtimes | ✅ Worker B uses a separate PrismML build for Pascal (2026-11-30). See [workers](./architecture/workers.md#runtime-llamacpp) |
 | Model files (`/srv/ocs-intelligence/models/`) | ✅ Bonsai checksum verified and both retired Gemma 4 GGUFs removed (2026-11-30) |
 | Worker A (`qwen3.8:27b`, 4 GPUs, port 8081) | ✅ Running (2026-11-03). 8.7 tok/s generation, about 194 tok/s prefill on a 1.8k-token prompt. Since 2026-11-03: 4 GB prompt cache cap and speculative decoding, 37.2 tok/s when copying text ([evidence](../evidence/captures/2026-11-03-rig1-speed-tuning.md)) |
-| Worker B (`bonsai2.5:27b`, 1 GPU, port 8082) | ✅ Running on GPU 4 with two slots of 16,384 tokens each. The former Worker B GPUs 0, 2, and 6 are idle. The requested MTP checkpoint runs with plain decoding because drafting exceeded GPU memory at this slot configuration. [Evidence](../evidence/captures/2026-11-30-single-gpu-bonsai.md) |
+| Worker B (`bonsai2.5:27b`, 1 GPU, port 8082) | ✅ Running on GPU 4 with one 81,920-token slot, a `q4_0` KV cache, and plain decoding. A public streamed request with 20,512 input tokens passed. [Evidence](../evidence/captures/2026-11-30-bonsai-context-expansion.md) |
 | Ollama (old single-worker path) | 🛑 Stopped (freed for the two new workers) |
 | FastAPI orchestrator (on the rig, `:9000`) | ✅ Running, healthy; routes both models |
 | EC2 admission gateway (`127.0.0.1:9100`) | ✅ Running; auth + wait line, then proxy. Since 2026-10-29 it also routes `qwen3.6:35b-a3b` to Rig 2, sending Rig 2's Open WebUI key, so the one student key reaches all three models ([0012](./decisions/0012-gateway-routes-rig2-with-stored-key.md), [evidence](../evidence/captures/2026-10-29-ec2-gateway-rig2-lane.md)) |
