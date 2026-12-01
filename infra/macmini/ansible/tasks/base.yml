@@ -32,7 +32,9 @@
 - name: Install the baseline packages
   ansible.builtin.apt:
     lock_timeout: 1800   # unattended-upgrades often holds the lock on a fresh machine
-    name: "{{ ocs_apt_packages }}"   # linux-headers-generic: DKMS builds wl for the newest kernel
+    # linux-headers-generic: DKMS builds wl for the newest kernel. ocs_apt_packages_skip:
+    # packages a host can't get (awscli isn't in Ubuntu 24.04, the mastermac's release).
+    name: "{{ ocs_apt_packages | difference(ocs_apt_packages_skip | default([])) }}"
     state: present
 
 - name: Reboot if the upgrade asks for it (new kernel; DKMS has built wl for it)

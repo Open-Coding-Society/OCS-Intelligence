@@ -1,0 +1,12 @@
+[Unit]
+Description=OCS: upgrade the mastermac to the next Ubuntu LTS (infra/macmini/mastermac-release-upgrade.sh)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ocs-release-upgrade
+TimeoutStartSec=4h
+
+[Install]
+WantedBy=multi-user.target

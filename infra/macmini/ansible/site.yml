@@ -24,7 +24,14 @@
     # here and the machine says the cable can come out, so on the 8-port switch each
     # machine needs its port for ~12 min, not the whole run. The rest goes over Wi-Fi.
     - ansible.builtin.import_tasks: tasks/network.yml
+      when: ocs_manage_network | bool
       tags: network
+    - ansible.builtin.import_tasks: tasks/network_desktop.yml
+      when: not (ocs_manage_network | bool)
+      tags: network
+    - ansible.builtin.import_tasks: tasks/desktop.yml
+      when: not (ocs_manage_network | bool)
+      tags: desktop
     - ansible.builtin.import_tasks: tasks/cache_server.yml
       when: ocs_cache_server | bool
       tags: cache
@@ -44,4 +51,7 @@
       ansible.builtin.systemd_service: {name: mbpfan, state: restarted}
     - name: Reload chrony sources
       ansible.builtin.command: chronyc reload sources
+      changed_when: true
+    - name: Update dconf
+      ansible.builtin.command: dconf update
       changed_when: true

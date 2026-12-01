@@ -1,0 +1,43 @@
+# The mastermac's desktop (ocs_manage_network: false marks the desktop host). GNOME
+# blanked its screen after a few minutes idle (team, 2026-12-01): it drives the room's
+# monitor, so the screen stays on. Set as locked system-wide dconf defaults, for the
+# logged-in desktop (profile "user") and the login screen (profile "gdm"). The screen
+# lock is left as it is. Changes reach running sessions after `dconf update`.
+- name: dconf folders
+  ansible.builtin.file: {path: "{{ item }}", state: directory, mode: "0755"}
+  loop: [/etc/dconf/profile, /etc/dconf/db/local.d/locks, /etc/dconf/db/gdm.d/locks]
+
+- name: dconf profile for users reads the system settings
+  ansible.builtin.copy:
+    dest: /etc/dconf/profile/user
+    content: |
+      user-db:user
+      system-db:local
+    mode: "0644"
+  notify: Update dconf
+
+- name: Screen never blanks, never idles to sleep (desktop and login screen)
+  ansible.builtin.copy:
+    dest: "/etc/dconf/db/{{ item }}.d/00-ocs-screen"
+    content: |
+      # Managed by Ansible (infra/macmini/ansible/tasks/desktop.yml)
+      [org/gnome/desktop/session]
+      idle-delay=uint32 0
+
+      [org/gnome/settings-daemon/plugins/power]
+      sleep-inactive-ac-type='nothing'
+      idle-dim=false
+    mode: "0644"
+  loop: [local, gdm]
+  notify: Update dconf
+
+- name: Locked, so a settings change in the desktop can't undo it
+  ansible.builtin.copy:
+    dest: "/etc/dconf/db/{{ item }}.d/locks/00-ocs-screen"
+    content: |
+      /org/gnome/desktop/session/idle-delay
+      /org/gnome/settings-daemon/plugins/power/sleep-inactive-ac-type
+      /org/gnome/settings-daemon/plugins/power/idle-dim
+    mode: "0644"
+  loop: [local, gdm]
+  notify: Update dconf

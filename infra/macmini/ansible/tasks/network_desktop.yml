@@ -1,0 +1,69 @@
+# A desktop Mac mini (the mastermac, #0; ocs_manage_network: false). Its network
+# belongs to NetworkManager, which the desktop's Wi-Fi menu uses, so network.yml's
+# netplan (systemd-networkd) would fight it. Instead NetworkManager gets a saved
+# OCS_Intel connection. NetworkManager's own defaults then apply: the cable is
+# preferred when plugged in (metric 100 vs Wi-Fi 600), Wi-Fi otherwise.
+- name: Load the wl Wi-Fi driver
+  ansible.builtin.command: modprobe wl
+  changed_when: false
+
+- name: Saved OCS_Intel connection for NetworkManager (root-only file, so the password isn't on a command line)
+  ansible.builtin.copy:
+    dest: "/etc/NetworkManager/system-connections/{{ ocs_wifi_ssid }}.nmconnection"
+    content: |
+      # Managed by Ansible (infra/macmini/ansible/tasks/network_desktop.yml)
+      [connection]
+      id={{ ocs_wifi_ssid }}
+      type=wifi
+      autoconnect=true
+
+      [wifi]
+      mode=infrastructure
+      ssid={{ ocs_wifi_ssid }}
+
+      [wifi-security]
+      key-mgmt=wpa-psk
+      psk={{ ocs_wifi_password }}
+
+      [ipv4]
+      method=auto
+
+      [ipv6]
+      method=auto
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true   # holds the Wi-Fi password
+  register: nm_wifi
+  when: ocs_wifi_ssid | length > 0 and ocs_wifi_password | length > 0
+
+- name: Load it and connect
+  ansible.builtin.shell: nmcli connection reload && nmcli --wait 45 connection up id "{{ ocs_wifi_ssid }}"
+  when: nm_wifi is changed
+
+- name: Wi-Fi has an address
+  ansible.builtin.command: ip -4 -br addr show wlp2s0
+  register: wifi_addr
+  until: "' UP ' in wifi_addr.stdout and '/' in wifi_addr.stdout"
+  retries: 20
+  delay: 3
+  changed_when: false
+  when: ocs_wifi_ssid | length > 0
+
+- name: Wi-Fi reaches the router
+  ansible.builtin.shell: ping -c 3 -W 2 -I wlp2s0 "$(ip -4 route show default dev wlp2s0 | awk '{print $3; exit}')"
+  register: wifi_ping
+  until: wifi_ping.rc == 0
+  retries: 5
+  delay: 3
+  changed_when: false
+  when: ocs_wifi_ssid | length > 0
+
+- name: Routes
+  ansible.builtin.command: ip -4 route show default
+  register: routes
+  changed_when: false
+
+- name: Show the result
+  ansible.builtin.debug:
+    msg: "{{ wifi_addr.stdout | default('Wi-Fi off') }} | {{ routes.stdout_lines }}"

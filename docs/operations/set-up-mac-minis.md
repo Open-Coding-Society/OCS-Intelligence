@@ -115,12 +115,20 @@ To add a Python package for every node: edit `cluster-requirements.in`, re-lock 
 - On the Mac mini: `ip -4 route` shows the default route on the Wi-Fi interface (`wlp2s0`) with metric 100, and a second one on `enp3s0f0` with metric 200.
 - `netbird status` shows `Management: Connected`, and the peer shows up in the `ocs-macminis` group.
 
+## The mastermac (#0)
+
+#0 is the one Mac mini with a desktop (GNOME), a monitor and a keyboard. It gets the same playbook with [`host_vars/ocs-intelligence-macmini-0.yml`](../../infra/macmini/ansible/host_vars/ocs-intelligence-macmini-0.yml):
+- **Network:** `ocs_manage_network: false`, so NetworkManager keeps the network and the desktop's Wi-Fi menu keeps working. [`network_desktop.yml`](../../infra/macmini/ansible/tasks/network_desktop.yml) gives it a saved `OCS_Intel` connection, a root-only keyfile. NetworkManager prefers the cable when one is plugged in.
+- **Screen:** [`desktop.yml`](../../infra/macmini/ansible/tasks/desktop.yml) stops GNOME blanking the screen when idle (locked dconf defaults, for the desktop and the login screen).
+- **Getting in the first time:** a desktop install has no SSH server. On #0, run `wget -qO /tmp/s.sh http://192.168.8.35:8090/keys/mastermac-ssh.sh && sudo sh /tmp/s.sh`. It's served from silver's cache, installs `openssh-server`, makes sure user `ocs` exists and is a sudoer, and adds the laptop's public key.
+- **Release:** it was installed as Ubuntu 24.04. [`mastermac-release-upgrade.sh`](../../infra/macmini/mastermac-release-upgrade.sh) upgrades it to 26.04 unattended, as a service that survives SSH drops and its own reboots, logging to `/var/log/ocs-release-upgrade.log`. Afterwards, rerun the playbook on #0, and drop `ocs_apt_packages_skip: [awscli]` from its host_vars (24.04 has no `awscli` package).
+
 ## Health check
 
-Run this regularly, and after any power cut or router change. It needs the laptop on `OCS_Intel`, and it takes about 10 seconds for all 28:
+Run this regularly, and after any power cut or router change. It needs the laptop on `OCS_Intel`, and it takes about 10 seconds for all 29 (#0–#28):
 
 ```bash
-python3 infra/macmini/health.py              # #1-#28: one line each, OK or what's wrong
+python3 infra/macmini/health.py              # #0-#28: one line each, OK or what's wrong
 python3 infra/macmini/health.py 3 7 26       # just these
 python3 infra/macmini/health.py --fix-wifi   # also restart Wi-Fi where it's broken
 ```
@@ -128,7 +136,7 @@ python3 infra/macmini/health.py --fix-wifi   # also restart Wi-Fi where it's bro
 [`health.py`](../../infra/macmini/health.py) reaches each Mac mini over SSH at its DHCP reservation (Wi-Fi `.50+N`, else wired `.10+N`), using the host key `inventory.py` recorded for that name, and runs one read-only probe. It checks:
 - **Wi-Fi:** connected, and the router answers over it.
 - **Addresses:** each interface on its reservation.
-- **Route:** internet goes out by Wi-Fi (wired for #25).
+- **Route:** internet goes out by Wi-Fi; for #25 and #0, by cable when one is plugged in.
 - **Services:** no failed units; `netbird`, `mbpfan`, `docker`, `zramswap`, `macmini-autoresume` and `chrony` running.
 - **Clock:** synced.
 - **Resources:** disk under 85 %, under 85 °C, over 1 GB of memory free.

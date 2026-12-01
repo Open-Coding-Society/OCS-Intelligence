@@ -15,6 +15,9 @@ ocs_netbird_setup_key: "{{ lookup('ansible.builtin.ini', 'NETBIRD_MACMINI_SETUP_
 ocs_wifi_metric: 100
 ocs_wired_metric: 200
 ocs_wifi_regdomain: US
+# false on a desktop Mac mini (the mastermac, #0): NetworkManager stays in charge and
+# just gets a saved OCS_Intel Wi-Fi connection (tasks/network_desktop.yml).
+ocs_manage_network: true
 
 # Python and Ray. Every node (and any laptop that connects to the cluster) needs the
 # same Python minor version and the same Ray version.

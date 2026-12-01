@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Health check for the Mac mini fleet: one line per machine, OK or what's wrong.
 
-  python3 infra/macmini/health.py              # all 28 (#1-#28), about 10 s
+  python3 infra/macmini/health.py              # all 29 (#0-#28), about 10 s
   python3 infra/macmini/health.py 3 7 26       # just these
   python3 infra/macmini/health.py --fix-wifi   # also restart Wi-Fi where it's broken
   python3 infra/macmini/health.py --json       # machine-readable
@@ -29,8 +29,10 @@ ENV = REPO / ".env"
 KNOWN = Path(os.environ.get("OCS_KNOWN_HOSTS", Path.home() / ".ssh/known_hosts_ocs_macminis"))
 PREFIX = "192.168.8."
 WIRED_BASE, WIFI_BASE = 10, 50          # as in ansible/reservations.py
-FLEET = range(1, 29)                     # #1-#28 (#0 is the mastermac, set up separately)
-WIRED_FIRST = {25}                       # silver: the download cache, wired is its main link
+FLEET = range(0, 29)                     # #0 (the mastermac) and #1-#28
+# Cable preferred when plugged in: silver (the download cache), and the mastermac
+# (#0, a desktop: NetworkManager's defaults put wired before Wi-Fi).
+WIRED_FIRST = {0, 25}
 RAY = "2.60.0"
 SERVICES = ["netbird", "mbpfan", "docker", "zramswap", "macmini-autoresume", "chrony"]
 LIMITS = {"disk_pct": 85, "temp_c": 85, "mem_avail_mb": 1024}
@@ -166,7 +168,7 @@ def wifi_broken(probs: list[str]) -> bool:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("numbers", nargs="*", type=int, help="Post-it numbers (default 1-28)")
+    ap.add_argument("numbers", nargs="*", type=int, help="Post-it numbers (default 0-28)")
     ap.add_argument("--fix-wifi", action="store_true", help="restart Wi-Fi where it's broken (needs sudo password in .env)")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
