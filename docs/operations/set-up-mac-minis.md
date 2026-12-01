@@ -115,6 +115,35 @@ To add a Python package for every node: edit `cluster-requirements.in`, re-lock 
 - On the Mac mini: `ip -4 route` shows the default route on the Wi-Fi interface (`wlp2s0`) with metric 100, and a second one on `enp3s0f0` with metric 200.
 - `netbird status` shows `Management: Connected`, and the peer shows up in the `ocs-macminis` group.
 
+## Health check
+
+Run this regularly, and after any power cut or router change. It needs the laptop on `OCS_Intel`, and it takes about 10 seconds for all 28:
+
+```bash
+python3 infra/macmini/health.py              # #1-#28: one line each, OK or what's wrong
+python3 infra/macmini/health.py 3 7 26       # just these
+python3 infra/macmini/health.py --fix-wifi   # also restart Wi-Fi where it's broken
+```
+
+[`health.py`](../../infra/macmini/health.py) reaches each Mac mini over SSH at its DHCP reservation (Wi-Fi `.50+N`, else wired `.10+N`), using the host key `inventory.py` recorded for that name, and runs one read-only probe. It checks:
+- **Wi-Fi:** connected, and the router answers over it.
+- **Addresses:** each interface on its reservation.
+- **Route:** internet goes out by Wi-Fi (wired for #25).
+- **Services:** no failed units; `netbird`, `mbpfan`, `docker`, `zramswap`, `macmini-autoresume` and `chrony` running.
+- **Clock:** synced.
+- **Resources:** disk under 85 %, under 85 °C, over 1 GB of memory free.
+- **Software:** Ray 2.60.0 imports, no reboot pending, and the FIX-stick setup finished.
+- **NetBird:** connected, from the NetBird API with `NETBIRD_API_TOKEN`.
+
+It exits 1 if any machine has a problem.
+
+| It says | Do |
+|---|---|
+| `unreachable on LAN` | Check power and cable. If NetBird shows it online, it's on the network but not answering at its reservation: rerun `reservations.py --apply` and `networkctl reconfigure`. |
+| `Wi-Fi not connected` / `router doesn't answer` | The `wl` driver's stuck states (#7, #18, #4 and #1 had them). `--fix-wifi` restarts `wpa_supplicant`. If Wi-Fi was the machine's only link, plug in its cable first. |
+| `clock not synced` | Usually a moment after boot. If it stays, check `chronyc sources`: the playbook's `time` tag sets plain NTP, because the school network blocks NTS. |
+| `reboot pending (updates)` | Unattended upgrades installed something that needs a restart. Reboot when convenient: it comes back on Wi-Fi by itself. |
+
 ## If something goes wrong
 
 | Symptom | Likely cause | Fix |

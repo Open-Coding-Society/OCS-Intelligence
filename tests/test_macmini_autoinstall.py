@@ -240,3 +240,27 @@ def test_serial_guard_blocks_serials_but_allows_placeholders(tmp_path):
         out = subprocess.run([sys.executable, str(hook), "msg", str(msg)], capture_output=True, text=True)
         assert out.returncode == rc, (text, out.stderr)
         assert fake not in out.stderr   # the warning shows only the last 4 characters
+
+
+def test_health_check_flags_real_problems_only():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("macmini_health", KIT / "health.py")
+    health = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(health)
+    good = {"reached": "192.168.8.57", "host": "ocs-intelligence-macmini-7", "wifi_assoc": "yes",
+            "wifi_router": "yes", "wifi_ip": "192.168.8.57", "wired_ip": "", "route_dev": "wlp2s0",
+            "failed_units": "", "ntp": "yes", "disk_pct": "2", "mem_avail_mb": "14000", "temp_c": "40",
+            "ray": "2.60.0", "reboot_required": "no", "bootstrap": "inactive",
+            **{f"svc_{s}": "active" for s in health.SERVICES}}
+    nb = {"ocs-intelligence-macmini-7": {"connected": True}}
+    assert health.problems(7, good, nb) == []
+    bad = {**good, "wifi_router": "no", "wifi_ip": "192.168.8.199", "ntp": "no", "svc_docker": "failed", "temp_c": "91"}
+    p = health.problems(7, bad, {"ocs-intelligence-macmini-7": {"connected": False, "last_seen": "2026-12-01T10:00"}})
+    assert any("router doesn't answer" in x for x in p) and any("not 192.168.8.57" in x for x in p)
+    assert "clock not synced" in p and "not running: docker" in p and "temp_c=91" in p
+    assert any(x.startswith("NetBird offline") for x in p) and health.wifi_broken(p)
+    assert health.problems(7, {"reached": None}, nb)[0].startswith("unreachable")
+    # #25 is wired-first: internet via the cable is right for it, wrong for the others
+    assert health.problems(25, {**good, "host": "ocs-intelligence-macmini-25", "wifi_ip": "192.168.8.75",
+                                "wired_ip": "192.168.8.35", "route_dev": "enp3s0f0"}, None) == []
+    assert any("goes via enp3s0f0" in x for x in health.problems(7, {**good, "route_dev": "enp3s0f0"}, None))

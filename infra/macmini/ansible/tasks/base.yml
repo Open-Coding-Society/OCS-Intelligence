@@ -147,6 +147,35 @@
       WantedBy=multi-user.target
     mode: "0644"
 
+# Ubuntu's default time sources use NTS, whose key exchange (4460/tcp) the school
+# network blocks: no Mac mini had ever synced (2026-12-01; #1 was 41 s fast). Its
+# NTS bootstrap sources are marked `require`, so chrony won't use any other source
+# until one of them answers: they have to go, not just be added to. Plain NTP
+# (123/udp) to public servers works. Not the router: its clock is months off.
+# The apt tasks keep local conffile changes (confold), so updates don't undo this.
+- name: Turn off Ubuntu's NTS time sources (blocked here, and `require` stalls the rest)
+  ansible.builtin.copy:
+    dest: /etc/chrony/sources.d/ubuntu-ntp-pools.sources
+    content: |
+      # Emptied by Ansible (infra/macmini/ansible/tasks/base.yml): NTS key exchange
+      # (4460/tcp) is blocked on the school network, and these sources' `require`
+      # stopped chrony from using any other. Time comes from ocs-ntp.sources.
+    mode: "0644"
+  notify: Reload chrony sources
+  tags: [base, time]
+
+- name: Time from plain NTP
+  ansible.builtin.copy:
+    dest: /etc/chrony/sources.d/ocs-ntp.sources
+    content: |
+      # Managed by Ansible (infra/macmini/ansible). See tasks/base.yml.
+      pool pool.ntp.org iburst maxsources 3
+      server time.google.com iburst
+      server time.cloudflare.com iburst
+    mode: "0644"
+  notify: Reload chrony sources
+  tags: [base, time]
+
 - name: Services on at boot
   ansible.builtin.systemd_service:
     name: "{{ item }}"
