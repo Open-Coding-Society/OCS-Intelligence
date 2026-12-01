@@ -5,7 +5,7 @@
 
 Checks:
   - every doc under docs/ and evidence/ has the right header (playbooks: also a rendered PDF)
-  - every relative Markdown link in the repo points at a file that exists
+  - every relative Markdown link points at an existing file or a known retired target in evidence
   - every doc is reachable from docs/docs.md by following links
 
 Stdlib only. Exits 1 if anything fails.
@@ -32,6 +32,15 @@ DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 DECISION_FILE = re.compile(r"^\d{4}-.+\.md$")
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 FENCE = re.compile(r"^\s*(```|~~~)")
+
+# Committed evidence is append-only. Match both paths so this exception
+# applies only to the historical link and cannot hide new broken links.
+RETIRED_EVIDENCE_LINKS = {
+    (
+        EVIDENCE / "captures/2026-11-30-bonsai-context-expansion.md",
+        DOCS / "guides/copilot-chat-endpoint.json",
+    ),
+}
 
 
 def markdown_files() -> list[Path]:
@@ -123,7 +132,11 @@ def main() -> int:
             errors.extend(check_header(path))
         for link in links(path):
             target = local_target(path, link)
-            if target is not None and not target.exists():
+            if (
+                target is not None
+                and not target.exists()
+                and (path, target) not in RETIRED_EVIDENCE_LINKS
+            ):
                 errors.append(f"{path.relative_to(REPO)}: broken link -> {link}")
 
     tracked = {

@@ -6,6 +6,7 @@ benchmark/results/
 netbird_data/
 evidence/**/*.html
 node_modules/
+clients/vscode/*.vsix
 infra/macmini/build/
 
 # Mac mini serial -> number table (serials identify school hardware; repo is public)

@@ -39,47 +39,6 @@ The orchestrator and the EC2 gateway do not cap context. A request that is too l
 
 ---
 
-## GitHub Copilot
-
-Copilot’s `maxInputTokens` and `maxOutputTokens` are client caps. They are not the server window. Their sum has to stay under the per-request window, with room for the chat template.
-
-```json
-[
-  {
-    "name": "OCS Intelligence",
-    "vendor": "customendpoint",
-    "apiKey": "${input:chat.lm.secret.-6b4ba861}",
-    "apiType": "chat-completions",
-    "models": [
-      {
-        "id": "qwen2.5:0.5b",
-        "name": "qwen2.5:0.5b",
-        "url": "https://ai.opencodingsociety.com/v1",
-        "toolCalling": true,
-        "vision": false,
-        "maxInputTokens": 3072,
-        "maxOutputTokens": 512
-      },
-      {
-        "id": "qwen3.8:27b",
-        "name": "qwen3.8:27b",
-        "url": "https://ai.opencodingsociety.com/v1",
-        "toolCalling": true,
-        "vision": false,
-        "maxInputTokens": 200000,
-        "maxOutputTokens": 16384
-      }
-    ]
-  }
-]
-```
-
-The 0.5B caps add up to 3,584, under the 4,096-token slot. The 27B caps add up to 216,384, under 262,144, and leave most of the window for the prompt. A 128,000-token reply would hold the only 27B slot for hours at about 8 tokens per second.
-
-Replace the `apiKey` input id with the secret already stored in your Copilot settings. Do not paste the student key into this file if you commit it.
-
----
-
 ## Try the 27B API
 
 From this repo, with `OCS_API_KEY` in `.env`:

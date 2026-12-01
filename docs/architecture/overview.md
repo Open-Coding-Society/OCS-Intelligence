@@ -9,7 +9,7 @@ The whole system on one page. Each component has its own doc; this page shows ho
 
 ## What it does
 
-Students point GitHub Copilot Chat (or curl, or any OpenAI client) at `https://ai.opencodingsociety.com/v1`. Their requests are answered by open-weight models running on donated GTX 1070s in the school. The browser chat UI (Open WebUI) stays at `/`.
+Students call `https://ai.opencodingsociety.com/v1` with OpenAI-compatible clients. Their requests are answered by open-weight models running on donated GTX 1070s in the school. The browser chat UI (Open WebUI) stays at `/`.
 
 The hard constraints that shape everything:
 

@@ -2,10 +2,10 @@
 
 Free, student-built AI coding help for the Open Coding Society, served from donated GTX 1070 GPUs at `https://ai.opencodingsociety.com`.
 
-Students point GitHub Copilot (or any OpenAI client) at `/v1`. An admission gateway on EC2 holds extra requests in a fair wait line, so the GPUs only run what they can actually serve. Open WebUI stays at `/`, with models from both rigs in one dropdown.
+Students use OpenAI-compatible clients to call `/v1`. An admission gateway on EC2 holds extra requests in a fair wait line, so the GPUs only run what they can actually serve. Open WebUI stays at `/`, with models from both rigs in one dropdown.
 
 ```text
-Copilot / curl ─HTTPS─▶ EC2 Nginx ─▶ admission gateway ─NetBird─▶ rig orchestrator ─▶ llama.cpp workers (GTX 1070s)
+API client ─HTTPS─▶ EC2 Nginx ─▶ admission gateway ─NetBird─▶ rig orchestrator ─▶ llama.cpp workers (GTX 1070s)
 ```
 
 ## Documentation
@@ -13,7 +13,8 @@ Copilot / curl ─HTTPS─▶ EC2 Nginx ─▶ admission gateway ─NetBird─�
 **Start at [`docs/docs.md`](./docs/docs.md).** Common entry points:
 
 - [Getting started](./docs/guides/getting-started.md): for new team members
-- [Using the API](./docs/guides/using-the-api.md): curl, Python, Copilot
+- [Coding with OCS](./docs/guides/coding-with-ocs.md) in VS Code or a terminal
+- [Using the API](./docs/guides/using-the-api.md) with curl or Python
 - [Architecture overview](./docs/architecture/overview.md): how it all fits together
 - [Status](./docs/status.md): what's running right now
 - [Decisions](./docs/decisions/decisions.md): why it's built this way

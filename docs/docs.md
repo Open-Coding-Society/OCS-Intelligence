@@ -23,7 +23,8 @@ Start here. Every doc in the repo is linked from this page, either directly or t
 | Doc | For |
 |---|---|
 | [Getting started](./guides/getting-started.md) | New team members: the project, the repo, and your first request |
-| [Using the API](./guides/using-the-api.md) | Anyone calling the API: curl, Python, GitHub Copilot |
+| [Coding with OCS](./guides/coding-with-ocs.md) | Students using Copilot or Aider to work on code |
+| [Using the API](./guides/using-the-api.md) | Anyone calling the API with curl or Python |
 | [NetBird access](./guides/netbird-access.md) | Operators: SSH to the rig and EC2 |
 
 ## Architecture (how it works and why)
