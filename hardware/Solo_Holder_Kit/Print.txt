@@ -1,0 +1,19 @@
+Print one Solo_Holder.stl per Late 2014 Mac mini (A1347, EMC 2840).
+Use the supplied orientation: long frame flat and four guide posts up.
+Suggested PETG starting profile: 0.4 mm nozzle, 0.28 mm layers, 3 walls,
+3 top and bottom layers, 15% infill, supports off. Print at 100%.
+Footprint including tabs: 88 x 156 mm. Height: 41 mm. Slot: 37.5 mm.
+Use the narrow central bumper as the front. Lower the Mac on its solid
+side edge with its front toward the bumper and ports facing the open rear.
+For two Macs, print a second identical holder. Face both bumpers forward.
+Leave the first holder on the desk. Align the left-side cutouts of the
+second over the first holder's right-side tabs and lower straight down.
+The desk supports the through-joints. Lift an empty holder to separate it.
+Center spacing when joined is 80 mm; overall paired width is 168 mm.
+The joints align holders for desktop use. Unload them before moving.
+The nominal socket clearance is 0.35 mm per face. Clear any brim from
+the joints. If the printed fit is tight, adjust elephant-foot compensation
+or increase play in Solo.scad, render and export again. Do not force.
+One print doubles as the fit trial. Check for rocking, excessive tilt,
+case clearance and movement while plugging cables before printing a batch.
+STL checked for a closed, single-component mesh. No physical load test.
