@@ -141,3 +141,4 @@ Follows the 2026-11-13 entry below.
   - **Fix**, in `base.yml` (tag `time`): empty `ubuntu-ntp-pools.sources` and add `ocs-ntp.sources`, then `chronyc reload sources`. #1 first (it stepped 41 s, synced to time4.google.com within 2 ms), then #2–#28: all `failed=0`, and all synced.
   - **False alarms, fixed in the script:** one `ping` from 28 machines at once loses replies, though alone each gets 3/3. The ping now starts at a random moment in the next 3 s, tries up to three rounds, and falls back to a TCP connect to the router's DNS port when that traffic leaves by Wi-Fi. Wi-Fi signal can't be read without root, so it was dropped. Four runs after the fixes: 27 of 28 OK each time.
   - **Still real:** #27 has a reboot pending from unattended upgrades.
+- **2026-12-01:** the spares' Post-its were relabelled to match their hostnames (32 → 11, 31 → 26), so every Post-it now matches its machine's name.
