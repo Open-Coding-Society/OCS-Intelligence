@@ -1,5 +1,3 @@
-# The mastermac: the one Mac mini with a desktop (Ubuntu 24.04, GNOME), monitor and
+# The mastermac: the one Mac mini with a desktop (Ubuntu 26.04 desktop, GNOME; upgraded from 24.04 on 2026-12-01), monitor and
 # keyboard. NetworkManager keeps its network (tasks/network_desktop.yml).
 ocs_manage_network: false
-# Ubuntu 24.04 has no awscli package (it's a snap there): sudo snap install aws-cli --classic
-ocs_apt_packages_skip: [awscli]

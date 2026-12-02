@@ -177,3 +177,22 @@ Follows the 2026-11-13 entry below.
 - **Release upgrade to 26.04**, so it matches the fleet: `mastermac-release-upgrade.sh`, installed as `ocs-release-upgrade.service`, so it runs on #0 without the laptop. It waits for apt, finishes 24.04 updates, reboots if asked (at most 3 reboots in all), then runs `do-release-upgrade -f DistUpgradeViewNonInteractive`, reboots into 26.04, and disables itself (`DONE` in `/var/log/ocs-release-upgrade.log`). Started 11:28; 24.04 needed no reboot, so it went straight to the upgrade.
 - **Afterwards:** rerun the playbook on #0 from the laptop, and remove its awscli skip. #0 moves to `.10`/`.50` on the upgrade's reboot.
 - **No leftovers (team's ask):** on `DONE` the upgrade service now removes its unit, script and state dir and reloads systemd, leaving only its log, which gets read and then deleted at the next playbook run on #0. A `STOPPED` run keeps everything. The new script was swapped in on #0 with a rename (`install` to `.new`, then `mv`) while the upgrade ran, so the running shell kept reading the old file; the reboot picks up the new one. Removed: the one-time SSH script from silver's cache, and the copies in #0's `/tmp`.
+
+**2026-12-02: #0 on 26.04 and set up; fleet health; Wi-Fi vs wired throughput.**
+- **#0's unattended upgrade worked.** `ocs-release-upgrade` reached `DONE` on Ubuntu 26.04.1 (kernel 7.0.0-44, as on the fleet) and removed its unit, script and state; its log stays, as the team asked. #0 came back on its reservations (`.10` wired, `.50` Wi-Fi), with NetworkManager Wi-Fi and NetBird connected.
+- **One upgrade leftover on #0:** `logrotate.service` failed because `/etc/logrotate.d/cloud-init` (24.04) and `cloud-init-base` (26.04's split package) both rotate `/var/log/cloud-init*.log`. A fresh 26.04 machine (#7) has only `cloud-init-base`, so the old file was removed; logrotate then succeeded, with 0 failed units. `ocs_apt_packages_skip: [awscli]` was dropped from #0's host_vars, and a full playbook run on 26.04 finished `failed=0` with the Ray check passing (285).
+- **Health check, #1–#28:** 26 of 28 OK.
+  - #27's pending reboot was done (back in 91 s, OK).
+  - **#6:** unreachable; NetBird lost it at 00:49. Its Wi-Fi had dropped and rejoined at 00:27, then passed no traffic: "associated, router unreachable", the same as #4 and #1. With its cable in, `health.py 6 --fix-wifi` reported `fixed`, and it's OK on `.56`.
+  - #6's screen showed its old serial-based name because of a tty1 login from 2026-11-30 11:45, just before setup renamed it; its real hostname was right throughout.
+  - **Five machines** have now had `wl` Wi-Fi stuck states: #7, #18, #4, #1, #6.
+- **Throughput** (a Python TCP sender/receiver over SSH, 8 s each, nothing installed):
+
+  | Path | Mb/s |
+  |---|---|
+  | Wired #25 → #0, through the router's switch | **940** |
+  | Wi-Fi #2 → #1, alone | 29 |
+  | Wi-Fi #12 → #11, alone | 42 |
+  | Wi-Fi, 4 pairs at once (#4→#3, #6→#5, #8→#7, #10→#9) | 4, 18, 9, 5: **~36 in total** |
+
+  Mac-to-Mac on Wi-Fi crosses the one 5 GHz channel twice (to the router, then back), and every Mac mini shares that airtime. For a Ray cluster moving data between 29 nodes, Wi-Fi gives roughly 1 Mb/s per node under load against ~940 Mb/s wired. Wiring every node also takes the stuck-Wi-Fi problem out of the data path.
