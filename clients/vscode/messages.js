@@ -5,7 +5,7 @@ const ranks = require('js-tiktoken/ranks/o200k_base');
 
 let encoding;
 function countTokens(text) {
-    // The gateway has no tokenizer endpoint. Allow for differences from Bonsai's tokenizer.
+    // The gateway has no tokenizer endpoint. Allow for differences from the served model's tokenizer.
     encoding ??= new Tiktoken(ranks.default ?? ranks);
     return Math.ceil(encoding.encode(text, [], []).length * 1.1);
 }
@@ -36,7 +36,7 @@ function partText(vscode, part) {
         if (mime.startsWith('text/') || mime === 'application/json') {
             return new TextDecoder().decode(part.data);
         }
-        return '[Attachment omitted. OCS Bonsai accepts text only.]';
+        return '[Attachment omitted. This OCS model accepts text only.]';
     }
     return '';
 }
@@ -95,7 +95,7 @@ function completionBody(vscode, model, messages, options) {
     }
     const wireMessages = toMessages(vscode, messages);
     if (countTokens(JSON.stringify({ messages: wireMessages, tools })) > model.maxInputTokens) {
-        throw new Error('This request exceeds the OCS Bonsai input budget. Start a new chat or use fewer files.');
+        throw new Error(`This request exceeds the ${model.name} input budget. Start a new chat or use fewer files.`);
     }
     const body = {
         model: model.id,

@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { completionBody, countTokens } = require('./messages');
-const { model } = require('./profile.json');
+const { model, additionalModels } = require('./profile.json');
 
 class Text {
     constructor(value, audience) {
@@ -79,4 +79,14 @@ test('estimates the input budget for whole requests, including tool schemas', ()
     ], {
         tools: [{ name: 'read', description: 'lots of tool documentation '.repeat(100) }],
     }), /exceeds the OCS Bonsai input budget/);
+});
+
+test('uses the selected Qwen ID and output limit in the request', () => {
+    assert.deepEqual(additionalModels.map(selected => {
+        const body = completionBody(vscode, selected, [{ role: 1, content: 'Hello' }], {});
+        return [body.model, body.max_tokens];
+    }), [
+        ['qwen3.8:27b', 16384],
+        ['qwen3.6:35b-a3b', 16000],
+    ]);
 });

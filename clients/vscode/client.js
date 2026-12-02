@@ -10,7 +10,7 @@ function responseError(status, retryAfter) {
         return new Error('OCS rejected the API key. Run OCS Intelligence: Connect with the current student key.');
     }
     if (status === 404) {
-        return new Error('OCS Bonsai is unavailable. Try again or contact an OCS operator.');
+        return new Error('The selected OCS model is unavailable. Try again or contact an OCS operator.');
     }
     if (status === 429) {
         const delay = /^\d+$/.test(retryAfter ?? '') ? retryAfter : '15';
@@ -55,8 +55,9 @@ async function validateConnection(profile, key) {
         if (!Array.isArray(list?.data)) {
             throw new Error('OCS returned an invalid model list. Contact an OCS operator.');
         }
-        if (!list.data.some(model => model?.id === profile.model.id)) {
-            throw responseError(404);
+        const available = new Set(list.data.map(model => model?.id));
+        if (![profile.model, ...profile.additionalModels].some(model => available.has(model.id))) {
+            throw new Error('No supported OCS models are available. Try again or contact an OCS operator.');
         }
     } catch (error) {
         if (signal.aborted) {

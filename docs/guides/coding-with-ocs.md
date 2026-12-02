@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-30
+last_verified: 2026-12-01
 ---
 
 # Coding with OCS
@@ -12,7 +12,9 @@ Use OCS Bonsai to explain code, make edits, and help with tests. Get the **stude
 1. Use VS Code 1.148 or newer and open a trusted local project folder.
 2. [Download the OCS Intelligence extension](https://github.com/Open-Coding-Society/OCS-Intelligence/releases/download/coding-agents-v0.1.0/ocs-intelligence-0.1.0.vsix). In the Extensions view, open the **…** menu and choose **Install from VSIX…**.
 3. Open the Command Palette, run **OCS Intelligence: Connect**, and enter the student API key.
-4. Open Copilot Chat. Select the **Copilot** harness and **OCS Bonsai** in the model picker. Ask it to explain a file, or ask it to make a small edit and review the proposed changes.
+4. Open Copilot Chat. Select the **Copilot** harness and an OCS model in the model picker. Extension v0.2.0 offers **OCS Bonsai**, **OCS Qwen 3.8 27B**, and **OCS Qwen 3.6 35B-A3B** for text chat and coding. Ask it to explain a file, or ask it to make a small edit and review the proposed changes.
+
+If you connected your key and the models are missing from the picker, open Settings, search for `@id:chat.agentHost.byokModels.enabled`, and enable the setting. Use **Chat: Manage Language Models** to check whether the OCS models are visible in the picker.
 
 Run **OCS Intelligence: Connect** again to replace the key or **OCS Intelligence: Remove API Key** to disconnect. If an organization manages your VS Code, it may control whether you can add model providers. In a VS Code Remote window using WSL, SSH, or Dev Containers, use the terminal launcher inside that environment. [VS Code model providers](https://code.visualstudio.com/docs/agent-customization/model-providers)
 
