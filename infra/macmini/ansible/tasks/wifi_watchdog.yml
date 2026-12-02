@@ -1,0 +1,45 @@
+# Wi-Fi watchdog: checks every 2 min that the router answers over Wi-Fi, and restarts
+# Wi-Fi after two failed checks in a row. See templates/ocs-wifi-watchdog.sh.j2.
+- name: Wi-Fi watchdog script
+  ansible.builtin.template:
+    src: ocs-wifi-watchdog.sh.j2
+    dest: /usr/local/sbin/ocs-wifi-watchdog
+    mode: "0755"
+
+- name: Wi-Fi watchdog service and timer
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    content: "{{ item.content }}"
+    mode: "0644"
+  loop:
+    - name: ocs-wifi-watchdog.service
+      content: |
+        [Unit]
+        Description=OCS: check Wi-Fi reaches the router, restart it if stuck
+        After=network-online.target
+
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/local/sbin/ocs-wifi-watchdog
+    - name: ocs-wifi-watchdog.timer
+      content: |
+        [Unit]
+        Description=OCS: Wi-Fi watchdog every 2 minutes
+
+        [Timer]
+        OnBootSec=3min
+        OnUnitActiveSec=2min
+        # Spread the fleet out: 29 machines pinging the router at once lose replies.
+        RandomizedDelaySec=60
+        AccuracySec=10s
+
+        [Install]
+        WantedBy=timers.target
+  loop_control: {label: "{{ item.name }}"}
+
+- name: Wi-Fi watchdog on
+  ansible.builtin.systemd_service:
+    name: ocs-wifi-watchdog.timer
+    enabled: true
+    state: started
+    daemon_reload: true

@@ -34,7 +34,8 @@ FLEET = range(0, 29)                     # #0 (the mastermac) and #1-#28
 # (#0, a desktop: NetworkManager's defaults put wired before Wi-Fi).
 WIRED_FIRST = {0, 25}
 RAY = "2.60.0"
-SERVICES = ["netbird", "mbpfan", "docker", "zramswap", "macmini-autoresume", "chrony"]
+SERVICES = ["netbird", "mbpfan", "docker", "zramswap", "macmini-autoresume", "chrony", "ocs-wifi-watchdog.timer"]
+WIFI_RESTARTS_PER_DAY = 3     # more than this many watchdog restarts in 24 h: flag it
 LIMITS = {"disk_pct": 85, "temp_c": 85, "mem_avail_mb": 1024}
 
 # Runs as ocs, no sudo. Prints key=value lines.
@@ -64,6 +65,8 @@ echo "temp_c=$(sensors 2>/dev/null | awk '/^Package id 0:/{gsub(/[^0-9.]/,"",$4)
 echo "ray=$(/opt/ocs/venv/bin/python -c 'import ray; print(ray.__version__)' 2>/dev/null)"
 [ -e /var/run/reboot-required ] && echo reboot_required=yes || echo reboot_required=no
 echo "bootstrap=$(systemctl is-active ocs-bootstrap 2>/dev/null)"
+# Wi-Fi restarts by the watchdog in the last day (ocs reads the journal through group adm).
+echo "wifi_restarts_24h=$(journalctl -t ocs-wifi-watchdog --since -24h --no-pager 2>/dev/null | grep -c 'restarting Wi-Fi')"
 """.replace("SERVICES", " ".join(SERVICES))
 
 FIX_WIFI = "sudo -S -p '' systemctl restart netplan-wpa-wlp2s0 && sleep 15 && ping -c 2 -W 2 -I wlp2s0 192.168.8.1 >/dev/null && echo fixed || echo still-broken"
@@ -159,6 +162,9 @@ def problems(n: int, h: dict, nb: dict[str, dict] | None) -> list[str]:
         p.append("reboot pending (updates)")
     if h.get("bootstrap") in ("activating", "active"):
         p.append("setup still running")
+    restarts = h.get("wifi_restarts_24h", "")
+    if restarts.isdigit() and int(restarts) > WIFI_RESTARTS_PER_DAY:
+        p.append(f"Wi-Fi restarted {restarts}x in 24 h by the watchdog (flaky)")
     return p
 
 
@@ -197,9 +203,9 @@ def main() -> int:
             via = "" if not h.get("reached") else f"via .{h['reached'].rsplit('.', 1)[1]}"
             facts = "" if not h.get("reached") else (
                 f"{h.get('temp_c') or '?'}°C disk {h.get('disk_pct') or '?'}% load {h.get('load') or '?'} "
-                f"up {int(h.get('uptime_s') or 0) // 86400}d")
+                f"up {int(h.get('uptime_s') or 0) // 86400}d wifi-fix {h.get('wifi_restarts_24h') or '0'}")
             status = "OK" if not r["problems"] else "PROBLEM: " + "; ".join(r["problems"])
-            print(f"#{n:<3} {via:9} {facts:34} {status}")
+            print(f"#{n:<3} {via:9} {facts:45} {status}")
         bad = [n for n, r in report.items() if r["problems"]]
         print(f"\n{len(numbers) - len(bad)} of {len(numbers)} OK" + (f"; check {', '.join(f'#{n}' for n in bad)}" if bad else ""))
     return 1 if any(r["problems"] for r in report.values()) else 0

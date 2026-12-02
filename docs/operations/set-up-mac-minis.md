@@ -123,6 +123,17 @@ To add a Python package for every node: edit `cluster-requirements.in`, re-lock 
 - **Getting in the first time:** a desktop install has no SSH server. On 2026-12-01 a one-time script did it (fetched with `wget` from silver's cache, then removed): it installed `openssh-server`, made sure user `ocs` exists and is a sudoer, and added the laptop's public key to `~ocs/.ssh/authorized_keys`. After a reflash, do the same by hand.
 - **Release:** it was installed as Ubuntu 24.04. [`mastermac-release-upgrade.sh`](../../infra/macmini/mastermac-release-upgrade.sh) upgrades it to 26.04 unattended, as a service that survives SSH drops and its own reboots, logging to `/var/log/ocs-release-upgrade.log`. On success it removes its own unit, script and state, leaving only the log; if it stops on an error it leaves everything for inspection. Afterwards, rerun the playbook on #0, and drop `ocs_apt_packages_skip: [awscli]` from its host_vars (24.04 has no `awscli` package).
 
+## Wi-Fi watchdog
+
+The BCM4360's `wl` driver gets stuck in two ways. Some machines stopped rejoining after a drop (#7, #18). Others stayed "connected" while the router never answered (#4, #1, #6). Restarting Wi-Fi fixed every case. Power saving is already off on the driver, so that isn't the cause.
+
+[`ocs-wifi-watchdog`](../../infra/macmini/ansible/templates/ocs-wifi-watchdog.sh.j2) (playbook tag `watchdog`) now does that restart by itself:
+- **When:** a timer runs it every 2 minutes, each machine at a random offset of up to 60 s, so 29 machines don't ping the router at once.
+- **Check:** Wi-Fi is connected, has an address, and the router answers pings over Wi-Fi.
+- **Fix:** after 2 failed checks in a row it restarts Wi-Fi: `netplan-wpa-wlp2s0` on the servers, `nmcli device disconnect/connect` on #0. If Wi-Fi stays broken, it restarts again every 5th check. It never reboots the machine.
+- **Log:** `journalctl -t ocs-wifi-watchdog`. The health check shows its restarts in the last 24 h (`wifi-fix N`) and flags more than 3.
+- **Test the restart path** (have a cable in): `sudo OCS_WATCHDOG_FORCE_FAIL=1 ocs-wifi-watchdog`, twice.
+
 ## Health check
 
 Run this regularly, and after any power cut or router change. It needs the laptop on `OCS_Intel`, and it takes about 10 seconds for all 29 (#0–#28):
@@ -148,7 +159,7 @@ It exits 1 if any machine has a problem.
 | It says | Do |
 |---|---|
 | `unreachable on LAN` | Check power and cable. If NetBird shows it online, it's on the network but not answering at its reservation: rerun `reservations.py --apply` and `networkctl reconfigure`. |
-| `Wi-Fi not connected` / `router doesn't answer` | The `wl` driver's stuck states (#7, #18, #4 and #1 had them). `--fix-wifi` restarts `wpa_supplicant`. If Wi-Fi was the machine's only link, plug in its cable first. |
+| `Wi-Fi not connected` / `router doesn't answer` | The `wl` driver's stuck states. The watchdog restarts Wi-Fi within about 4 minutes; if it's still reported after that, `--fix-wifi` does the same restart by hand. If Wi-Fi was the machine's only link, plug in its cable first. |
 | `clock not synced` | Usually a moment after boot. If it stays, check `chronyc sources`: the playbook's `time` tag sets plain NTP, because the school network blocks NTS. |
 | `reboot pending (updates)` | Unattended upgrades installed something that needs a restart. Reboot when convenient: it comes back on Wi-Fi by itself. |
 

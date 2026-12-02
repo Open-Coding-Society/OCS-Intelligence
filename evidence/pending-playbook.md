@@ -196,3 +196,9 @@ Follows the 2026-11-13 entry below.
   | Wi-Fi, 4 pairs at once (#4→#3, #6→#5, #8→#7, #10→#9) | 4, 18, 9, 5: **~36 in total** |
 
   Mac-to-Mac on Wi-Fi crosses the one 5 GHz channel twice (to the router, then back), and every Mac mini shares that airtime. For a Ray cluster moving data between 29 nodes, Wi-Fi gives roughly 1 Mb/s per node under load against ~940 Mb/s wired. Wiring every node also takes the stuck-Wi-Fi problem out of the data path.
+- **Wi-Fi watchdog on all 29** (team, 2026-12-02: "add a watchdog and whatever you want to make sure the Wi-Fi is regularly up"):
+  - `iw dev wlp2s0 get power_save` is already `off` on the `wl` driver, so power saving isn't the cause.
+  - `ocs-wifi-watchdog.timer` runs every 2 min (randomized by 60 s across the fleet). It checks the router answers pings over Wi-Fi, and restarts Wi-Fi on the 2nd failed check in a row, then every 5th while it stays broken. It never reboots.
+  - **Tested with forced failures**, with a cable in as a safety net: on #6 (networkd: `netplan-wpa-wlp2s0` restarted, reconnected in seconds, the next real check logged "OK again") and on #0 (NetworkManager: `nmcli device disconnect/connect`, back on `.50`).
+  - Rolled out to the other 27: all `failed=0`. `health.py` now checks the timer and shows Wi-Fi restarts in the last 24 h (`wifi-fix N`, flagged above 3).
+  - **Result:** `health.py` reported **29 of 29 OK**, the first fully clean run.

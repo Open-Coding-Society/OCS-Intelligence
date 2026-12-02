@@ -32,6 +32,9 @@
     - ansible.builtin.import_tasks: tasks/desktop.yml
       when: not (ocs_manage_network | bool)
       tags: desktop
+    - ansible.builtin.import_tasks: tasks/wifi_watchdog.yml
+      when: ocs_wifi_ssid | length > 0
+      tags: [network, watchdog]
     - ansible.builtin.import_tasks: tasks/cache_server.yml
       when: ocs_cache_server | bool
       tags: cache
