@@ -13,6 +13,32 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 
 **Sprint 4 was written up on 2026-10-23.** Its hardware and inference entries moved into [the hardware playbook](./sprint4/2026-10-19-rig-hardware-ninth-gpu-driver-580.md) and [the inference playbook](./sprint4/2026-10-15-inference-on-both-rigs.md). Everything below feeds Sprint 5 ([plan](../docs/project/roadmap.md#sprint-5-plan)).
 
+## Week of 2026-11-30
+
+### Docs and process
+
+#### 2026-12-01: Capstone pages on `pages` brought up to date, with flow visuals
+
+- **Why:** the capstone pages in `Open-Coding-Society/pages` were last changed on 2026-11-17. They still said Phase 3 was "one Mini verified" and that the rack runs Ollama. The teacher asked for UI visuals of the setup flows.
+- **Phase 3, rewritten in place** (same permalink): provisioning done, no compute yet. It has:
+  - a step rail, USB 1 (autoinstall) → USB 2 (FIX stick) → Ansible on the machine → laptop checks, with the hands-on steps highlighted
+  - one machine's timeline (cable ~12 min, DONE ~17 min)
+  - a fleet board by Post-it number
+  - an SVG of the room's network
+  - a "what broke and what fixed it" table
+  - the 3D-printed racks, shown as in progress
+  - the compute work that comes next
+- **New Phase 2 update page (11/30):** Bonsai on one GPU, the context trials up to 81,920 tokens, and the coding-agent clients.
+- **Overview:**
+  - a "where it stands" section (December 1)
+  - a live request-path SVG, with the Mac mini pool dashed as not yet in the path
+  - a change log since 2026-11-17
+  - a progress-against-the-vision table
+  - phase statuses and Ollama references fixed
+- **Checked:** built locally and screenshotted at 1280 px and 390 px, in the default and Light themes. The capstone system tests pass. Numbers are cited from this repo at commit `217e25e`. No serials, IPs or keys are on the pages.
+- **For the team to confirm** (listed in the PR): no Phase 4 page yet, and Team 2's role now names the Mac mini pool.
+- **PR:** [Open-Coding-Society/pages#2114](https://github.com/Open-Coding-Society/pages/pull/2114), from the `pages_intelligence` fork's `main`.
+
 ## Week of 2026-11-16
 
 ### Rigs and hardware
