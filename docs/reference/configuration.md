@@ -5,7 +5,7 @@ last_verified: 2026-09-29
 
 # Configuration reference
 
-Every environment variable, with its default taken from the code (`gateway/config.py`, `orchestrator/config.py`) and the templates in [`infra/`](../../infra/). Checked against the code on 2026-09-29. Real values live in `0600` env files on each host ([paths](./hosts.md#paths-on-disk)) and **never** in git.
+Environment variables from `gateway/config.py`, `orchestrator/config.py`, and the templates in [`infra/`](../../infra/). See [status](../status.md) for the live configuration. Real values live in `0600` env files on each host ([paths](./hosts.md#paths-on-disk)) and **never** in git.
 
 ## Client (`.env` on your machine)
 
@@ -26,7 +26,8 @@ Template: [`infra/ec2/gateway.env.template`](../../infra/ec2/gateway.env.templat
 | Variable | Default | Meaning |
 |---|---|---|
 | `UPSTREAM_URL` | `http://100.75.123.203:9000` | Rig orchestrator |
-| `PUBLIC_API_KEYS` | empty | Comma-separated student keys. **If empty, any Bearer token is accepted.** Always set it. |
+| `GATEWAY_INBOUND_API_KEY` | empty (required) | Credential shared with LiteLLM and the EC2 model catalog proxy |
+| `RIG1_UPSTREAM_API_KEY` | empty (required) | Credential the gateway sends to Rig 1. Include it in the Rig 1 orchestrator allowlist. |
 | `GROUP_A_MODEL_ALIAS` | `qwen3.8:27b` | Model name for lane A |
 | `GROUP_B_MODEL_ALIAS` | `bonsai2.5:27b` | Model name for lane B. Set it empty (`GROUP_B_MODEL_ALIAS=`) for no lane B (Rig 2) |
 | `GROUP_A_INFLIGHT` | `1` | Lane A requests running at once |
@@ -37,8 +38,10 @@ Template: [`infra/ec2/gateway.env.template`](../../infra/ec2/gateway.env.templat
 | `UPSTREAM_TIMEOUT_SECONDS` | `3600` | Read timeout to the orchestrator |
 | `RIG2_MODEL_ALIAS` | empty | Model name for the Rig 2 lane ([0012](../decisions/0012-gateway-routes-rig2-with-stored-key.md)). Empty means no Rig 2 lane. Template: `qwen3.6:35b-a3b` |
 | `RIG2_UPSTREAM_URL` | `http://100.75.127.192:9000` | Rig 2 orchestrator |
-| `RIG2_UPSTREAM_API_KEY` | empty | Key the gateway sends to Rig 2 **instead of the caller's**: Rig 2's existing Open WebUI key (one of Rig 2's `PUBLIC_API_KEYS`). Never give it to students |
+| `RIG2_UPSTREAM_API_KEY` | empty | Private credential the gateway sends to Rig 2. Include it in Rig 2's `PUBLIC_API_KEYS` when that lane is enabled. |
 | `RIG2_INFLIGHT` | `2` | Rig 2 lane requests running at once (Rig 2's `PARALLEL`) |
+
+The gateway requires distinct, non-placeholder credentials on its enabled hops. See [EC2 deployment](../operations/deploy-ec2.md) for the key service and [key operations](../operations/api-keys.md) for student credentials.
 
 What the lane numbers mean in practice: [gateway capacity](../architecture/gateway.md#capacity-what-survive-concurrent-requests-actually-means).
 
@@ -53,7 +56,7 @@ Templates: [`infra/rig/orchestrator.env.template`](../../infra/rig/orchestrator.
 | `GROUP_A_MODEL_ALIAS` | `qwen3.8:27b` | Model served by A |
 | `GROUP_B_MODEL_ALIAS` | `bonsai2.5:27b` | Model served by B. Set it empty to skip Worker B (Rig 2) |
 | `WORKER_API_KEY` | empty | Secret the orchestrator sends to the workers (same value as in the worker env) |
-| `PUBLIC_API_KEYS` | empty | Student keys accepted. **If empty, any Bearer token is accepted.** |
+| `PUBLIC_API_KEYS` | empty | Comma-separated private credentials for authenticated integrations. An empty allowlist rejects requests to `/v1/`. |
 | `QUEUE_CAPACITY_PER_WORKER` | `16` | In-flight count above which the orchestrator returns 429 |
 | `CONNECT_TIMEOUT_SECONDS` | `5` | Connect timeout to workers |
 | `RESPONSE_HEADER_TIMEOUT_SECONDS` | `600` | Read timeout for blocking requests |

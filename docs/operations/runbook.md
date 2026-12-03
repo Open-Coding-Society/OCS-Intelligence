@@ -48,7 +48,7 @@ The order matters: workers, then orchestrator, then gateway.
 systemctl start ocs-llama-a ocs-llama-b      # A can take minutes to load
 systemctl start ocs-orchestrator
 # EC2
-systemctl start ocs-gateway
+systemctl start ocs-gateway ocs-key-service
 ```
 
 TODO: start from a *pinned release*. There are no tagged releases yet ([roadmap](../project/roadmap.md#mvp-checklist)).
@@ -57,21 +57,14 @@ TODO: start from a *pinned release*. There are no tagged releases yet ([roadmap]
 
 ```bash
 curl -s http://127.0.0.1:9000/readyz                                   # rig
+curl -fsS http://127.0.0.1:4000/health/readiness                        # EC2 key service
 curl -sS https://ai.opencodingsociety.com/healthz                      # public
 python3 scripts/demo.py --skip-queue                                   # your machine
 ```
 
-## 4. Rotate the student key
+## 4. Manage student keys
 
-There's one shared key today. Per-student issue and revoke aren't built.
-
-1. Generate a new key, for example `echo "sk-ocs-$(openssl rand -hex 24)"`. Any string works. The gateway and orchestrator compare it exactly.
-2. On **EC2**, set `PUBLIC_API_KEYS` in `/etc/ocs-gateway/gateway.env`, then `systemctl restart ocs-gateway`. This drops anyone waiting in line.
-3. On the **rig**, set the same value in `/etc/ocs-orchestrator/orchestrator.env`, then `systemctl restart ocs-orchestrator`.
-4. Check: the old key gets 401 and the new key gets 200 on `/v1/models`.
-5. Share the new key with students out of band. Never in git or issues.
-
-`PUBLIC_API_KEYS` accepts a comma-separated list, so you can add the new key alongside the old one first and remove the old one later.
+Use the [key operations guide](./api-keys.md) to issue, replace, and monitor keys.
 
 ## 5. Drain and restart one worker
 
@@ -85,7 +78,7 @@ systemctl restart ocs-llama-a && journalctl -u ocs-llama-a -f     # wait for the
 
 TODO: there are no tagged releases. What exists:
 
-- **Nginx:** restore the latest `/etc/nginx/sites-available/llm-relay.bak.*`, then `nginx -t && systemctl reload nginx`.
+- **EC2 API stack:** follow the [authenticated rollback procedure](./deploy-ec2.md#roll-back).
 - **Back to Ollama (last resort):** `systemctl stop ocs-orchestrator ocs-llama-a ocs-llama-b`, check VRAM is free, then `systemctl start ollama`. **`/v1/` won't work**, because the gateway expects the orchestrator. Open WebUI's Ollama connection is disabled (it now uses OpenAI connections), so re-enable it in Admin Settings → Connections for browser chat on Rig 1.
 - **Open WebUI settings:** its database backup from before the Rig 2 connection is `webui.db.bak-20261015` ([hosts](../reference/hosts.md#rig)). Restoring it reverts every setting changed since, including the admin password reset.
 
@@ -116,3 +109,4 @@ The blueprint's stop-immediately triggers (heat, smoke, electrical problems, dat
 | Orchestrator | `journalctl -u ocs-orchestrator -f` (rig) |
 | Gateway | `journalctl -u ocs-gateway -f` (EC2) |
 | Nginx | `/var/log/nginx/access.log`, `error.log` (EC2) |
+| Key service | `cd /etc/ocs-key-service && docker compose logs --tail 50` (EC2) |

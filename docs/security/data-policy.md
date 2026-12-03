@@ -32,6 +32,10 @@ From reading the code and default configs on 2026-09-29. Not yet checked on the 
 | llama-server workers | Startup and slot events (journald) | **Not verified.** Check whether request contents appear at the configured verbosity. |
 | Open WebUI | Stores chat history for its users, by design | **Yes**, inside Open WebUI |
 
+## Student API usage reporting
+
+The EC2 key service records opaque key aliases, model IDs, timestamps, and token counts for attribution. Its configuration disables request and response content storage, detailed provider error records, client-supplied user IDs, and requester IP storage in LiteLLM. The operator guide describes [retention and recovery](../operations/api-keys.md#back-up-and-restore). Existing Nginx access logs are separate.
+
 ## Open decisions (need an owner)
 
 - Retention period for Nginx and journald logs, and a deletion procedure.

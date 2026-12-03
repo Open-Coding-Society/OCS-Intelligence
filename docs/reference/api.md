@@ -8,7 +8,7 @@ last_verified: 2026-11-30
 The public API is an OpenAI-compatible subset. For examples, see [using the API](../guides/using-the-api.md). For live model routing and response checks, see the [Bonsai cutover](../../evidence/captures/2026-11-30-single-gpu-bonsai.md).
 
 **Base URL:** `https://ai.opencodingsociety.com/v1`
-**Auth:** `Authorization: Bearer <OCS_API_KEY>`, one shared student key for now (see [threat model](../security/threat-model.md)).
+Send `Authorization: Bearer <OCS_API_KEY>` on model catalog and completion requests. For key setup, see [Using the API](../guides/using-the-api.md).
 
 ## Endpoints
 
@@ -37,11 +37,10 @@ Context comes from `CONTEXT_SIZE` (`--ctx-size`) in the [worker env](./configura
 
 | HTTP | When | Body / headers | Raised by |
 |---|---|---|---|
-| 200 | Success | OpenAI `chat.completion` / `chat.completion.chunk`, plus llama.cpp `timings` | worker |
-| 401 | Missing or malformed `Authorization` | `{"detail":"Missing or invalid authorization"}` | gateway (before queueing) |
-| 401 | Wrong key | `{"detail":"Invalid API key"}` | gateway |
-| 404 | Unknown `model` | `error.code = "model_not_found"` | gateway (no queue entry) |
-| 429 | Wait line for that model is full | `error.code = "rate_limit_exceeded"`, `Retry-After: 15` | gateway |
+| 200 | Success | OpenAI `chat.completion` or `chat.completion.chunk` | worker and key service |
+| 401 or 403 | Missing, invalid, or blocked Bearer key | Rejected before queueing | key service |
+| 400 or 404 | Unknown model | LiteLLM rejects unknown aliases with 400. The admission gateway returns 404 if it has no lane for a configured model. | key service or gateway |
+| 429 | Wait line for that model is full | `Retry-After: 15` | gateway |
 | 429 | Orchestrator's own cap (`QUEUE_CAPACITY_PER_WORKER`) hit | same body, `Retry-After: 5` | orchestrator (only reachable if someone bypasses the gateway) |
 | 499 | Blocking client disconnected while waiting | empty | gateway |
 | 502 | Gateway couldn't reach the orchestrator | `{"detail":"Upstream communication failed"}` | gateway |
@@ -52,7 +51,7 @@ If an upstream error happens **mid-stream**, the error arrives as an SSE event (
 ## Streaming details
 
 - Content type `text/event-stream`. Chunks follow OpenAI's format and end with `data: [DONE]`.
-- While a request is **waiting in line**, the gateway sends the SSE comment `: queued` about every 15 s. OpenAI clients ignore comments.
+- The edge sends SSE keepalive comments about every 15 s while a stream is quiet. OpenAI clients ignore comments.
 - For `qwen3.8:27b`, `delta.reasoning_content` chunks come before `delta.content` chunks.
 - Closing the connection leaves the line, or frees the GPU slot if you already had it.
 

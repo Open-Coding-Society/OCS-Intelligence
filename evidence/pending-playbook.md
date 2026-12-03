@@ -15,6 +15,14 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 
 ## Week of 2026-11-30
 
+### Gateway and API
+
+#### 2026-12-02. Student keys and usage on EC2
+
+- Added the [key-service deployment](../docs/operations/deploy-ec2.md) with pinned LiteLLM and PostgreSQL images, individual keys, and permanent legacy mappings. Per-key quotas remain deferred.
+- The local Nginx, LiteLLM, PostgreSQL, and synthetic rig stack verified usage for two new keys and two legacy values across the three model routes. Fixture responses reported 17 input and 5 output tokens per completed request. The privacy check found no fixture prompts, replies, or client-supplied IDs in the final configuration's usage rows.
+- Verified queue keepalives, 429 with `Retry-After: 15`, and slot release on disconnect. The PostgreSQL restore retained the legacy keys and the blocked test key's status. EC2 and rig cutover remain pending.
+
 ### Docs and process
 
 #### 2026-12-01: Capstone pages on `pages` brought up to date, with flow visuals

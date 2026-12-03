@@ -1,5 +1,7 @@
 """API key authentication."""
 
+from secrets import compare_digest
+
 from fastapi import HTTPException, Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -14,9 +16,11 @@ async def verify_api_key(
     """Validate the Bearer token against configured public API keys."""
     if creds is None or creds.scheme.lower() != "bearer":
         raise HTTPException(status_code=401, detail="Missing or invalid authorization")
-    if not settings.PUBLIC_API_KEYS:
-        # No keys configured — allow all (dev mode)
-        return creds.credentials
-    if creds.credentials not in settings.PUBLIC_API_KEYS:
+    provided = creds.credentials.encode()
+    if not any(
+        compare_digest(provided, key.encode())
+        for key in settings.PUBLIC_API_KEYS
+        if key and not key.startswith("CHANGE_ME")
+    ):
         raise HTTPException(status_code=401, detail="Invalid API key")
     return creds.credentials

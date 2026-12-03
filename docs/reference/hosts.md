@@ -23,11 +23,15 @@ Public name: `ai.opencodingsociety.com`, which resolves to EC2. (`ai2.opencoding
 
 ## Ports
 
+The EC2 loopback ports for LiteLLM and PostgreSQL come from the [key service deployment files](../operations/deploy-ec2.md). Live verification is tracked in [status](../status.md).
+
 | Host | Bind | Port | Service | Reachable from |
 |---|---|---:|---|---|
 | EC2 | `0.0.0.0` | 80, 443 | Nginx (`llm-relay` site) | Internet |
-| EC2 | `127.0.0.1` | 9100 | `ocs-gateway` (admission gateway) | EC2 only (Nginx) |
-| Rig | `0.0.0.0` | 9000 | `ocs-orchestrator` | EC2 and `outbound-only` peers over NetBird ([policies](../architecture/network.md#access-policies)), **and, by inference, anything on the OCS LAN**, other class groups included: `0.0.0.0` bind and `ufw` inactive on 2026-10-22 (not tested from another device). Accepts the shared student key |
+| EC2 | `127.0.0.1` | 4000 | LiteLLM key service and operator API | EC2 only |
+| EC2 | `127.0.0.1` | 5433 | PostgreSQL for LiteLLM | EC2 only |
+| EC2 | `127.0.0.1` | 9100 | `ocs-gateway` (admission gateway) | EC2 only (Nginx and LiteLLM) |
+| Rig | `0.0.0.0` | 9000 | `ocs-orchestrator` | EC2 and `outbound-only` peers over NetBird ([policies](../architecture/network.md#access-policies)), **and, by inference, anything on the OCS LAN**, other class groups included: `0.0.0.0` bind and `ufw` inactive on 2026-10-22 (not tested from another device). Uses a private allowlist after the EC2 key service cutover |
 | Rig | `127.0.0.1` | 8081 | `ocs-llama-a` (Worker A, `qwen3.8:27b`, 4 GPUs) | Rig only |
 | Rig | `127.0.0.1` | 8082 | `ocs-llama-b` (Worker B, see [status](../status.md) for the live model) | Rig only |
 | Rig | — | 3000 | Open WebUI (Docker). Its OpenAI connections: `https://ai.opencodingsociety.com/v1` (Rig 1 via the gateway) and `http://100.75.127.192:9000/v1` (Rig 2) | EC2 and `outbound-only` peers over NetBird (Nginx `/` proxies to it) |
@@ -38,6 +42,7 @@ Public name: `ai.opencodingsociety.com`, which resolves to EC2. (`ai2.opencoding
 
 | Host | Unit | Repo copy |
 |---|---|---|
+| EC2 | `ocs-key-service.service` | [Compose and systemd files](../../infra/ec2/key-service/) |
 | EC2 | `ocs-gateway.service` | [`infra/ec2/ocs-gateway.service`](../../infra/ec2/ocs-gateway.service) |
 | Rig | `ocs-llama-a.service` | [`infra/rig/ocs-llama-a.service`](../../infra/rig/ocs-llama-a.service) |
 | Rig | `ocs-llama-b.service` | [`infra/rig/ocs-llama-b.service`](../../infra/rig/ocs-llama-b.service) |

@@ -1,4 +1,6 @@
-"""API key authentication — reject before a request can join a wait line."""
+"""Authenticate trusted EC2 callers before they enter a wait line."""
+
+from secrets import compare_digest
 
 from fastapi import HTTPException, Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -10,12 +12,14 @@ _bearer = HTTPBearer(auto_error=False)
 
 async def verify_api_key(
     creds: HTTPAuthorizationCredentials | None = Security(_bearer),
-) -> str:
-    """Validate the Bearer token against configured public API keys."""
+) -> None:
+    """Check the credential shared with the local key service."""
     if creds is None or creds.scheme.lower() != "bearer":
         raise HTTPException(status_code=401, detail="Missing or invalid authorization")
-    if not settings.PUBLIC_API_KEYS:
-        return creds.credentials
-    if creds.credentials not in settings.PUBLIC_API_KEYS:
+    key = settings.GATEWAY_INBOUND_API_KEY
+    if (
+        not key
+        or key.startswith("CHANGE_ME")
+        or not compare_digest(creds.credentials.encode(), key.encode())
+    ):
         raise HTTPException(status_code=401, detail="Invalid API key")
-    return creds.credentials

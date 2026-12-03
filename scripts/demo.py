@@ -140,7 +140,7 @@ def stream_chat(
         headers=auth_headers(),
     )
     t0 = time.monotonic()
-    saw_queued = False
+    saw_keepalive = False
     chunks: list[str] = []
     try:
         with urllib.request.urlopen(req, timeout=timeout, context=CTX) as resp:
@@ -151,9 +151,9 @@ def stream_chat(
                     break
                 text = piece.decode("utf-8", errors="replace")
                 chunks.append(text)
-                if ": queued" in text:
-                    saw_queued = True
-            return status, "".join(chunks), saw_queued, time.monotonic() - t0
+                if ": queued" in text or ": ping" in text:
+                    saw_keepalive = True
+            return status, "".join(chunks), saw_keepalive, time.monotonic() - t0
     except urllib.error.HTTPError as e:
         return (
             e.code,
@@ -223,7 +223,10 @@ def stage_models() -> None:
         body=chat_payload("gemma4:26b"),
         timeout=20,
     )
-    expect(status, 404, "retired Gemma model → 404")
+    if status == 400:
+        ok("retired Gemma model rejected by the key service")
+    else:
+        expect(status, 404, "retired Gemma model rejected")
 
 
 def stage_bonsai() -> None:
@@ -285,9 +288,9 @@ def stage_queue() -> None:
             for _ in range(requests)
         ]
         for i, fut in enumerate(as_completed(futs), start=1):
-            status, body, queued, dt = fut.result()
-            results.append((status, dt, queued))
-            tag = "WAITED (keepalive)" if queued else ""
+            status, body, keepalive, dt = fut.result()
+            results.append((status, dt, keepalive))
+            tag = "KEEPALIVE" if keepalive else ""
             print(f"         #{i}  HTTP {status}  {dt:.1f}s  {tag}".rstrip())
             if status == 429:
                 snippet = body.strip().replace("\n", " ")[:140]

@@ -3,6 +3,8 @@
 import unittest
 from unittest import mock
 
+from fastapi.testclient import TestClient
+
 from gateway import lanes as gateway_lanes
 from gateway.config import settings as gateway_settings
 from orchestrator import main as orchestrator_main
@@ -27,6 +29,18 @@ class GatewayLaneTests(unittest.TestCase):
 
 
 class OrchestratorWorkerTests(unittest.TestCase):
+    def test_only_configured_service_keys_can_access_models(self):
+        client = TestClient(orchestrator_main.app)
+        with mock.patch.object(orchestrator_settings, "PUBLIC_API_KEYS", ["rig-service"]):
+            response = client.get("/v1/models", headers={"Authorization": "Bearer rig-service"})
+            self.assertEqual(response.status_code, 200)
+            response = client.get("/v1/models", headers={"Authorization": "Bearer student"})
+            self.assertEqual(response.status_code, 401)
+        for keys, submitted in [([], "student"), (["CHANGE_ME_RIG_KEY"], "CHANGE_ME_RIG_KEY")]:
+            with mock.patch.object(orchestrator_settings, "PUBLIC_API_KEYS", keys):
+                response = client.get("/v1/models", headers={"Authorization": f"Bearer {submitted}"})
+                self.assertEqual(response.status_code, 401)
+
     def test_default_registers_both_workers(self):
         names = [w.name for w in orchestrator_main.configured_workers()]
         self.assertEqual(names, ["group-a", "group-b"])

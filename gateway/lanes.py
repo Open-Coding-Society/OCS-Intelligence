@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
+from contextlib import aclosing
 from typing import Protocol
+
+from anyio import CancelScope
 
 from .config import settings
 
@@ -52,9 +55,9 @@ class Lane:
         upstream_key: str | None = None,
     ):
         self.name = name
-        # None = settings.UPSTREAM_URL with the caller's own key (Rig 1).
+        # The default URL points at Rig 1. Configured lanes carry their own key.
         self.upstream_url = upstream_url or settings.UPSTREAM_URL
-        self.upstream_key = upstream_key or None
+        self.upstream_key = upstream_key or ""
         self.inflight_limit = inflight
         self.max_waiters = max_waiters
         self._sem = asyncio.Semaphore(inflight)
@@ -81,7 +84,7 @@ class Lane:
                 raise LaneFull()
             self._waiting += 1
 
-    async def _leave_line(self) -> None:
+    async def leave_line(self) -> None:
         async with self._lock:
             if self._waiting > 0:
                 self._waiting -= 1
@@ -115,10 +118,12 @@ class Lane:
             self._mark_in_flight()
         except BaseException:
             if not acquired:
-                await _cancel_acquire(self._sem, acquire_task)
+                with CancelScope(shield=True):
+                    await _cancel_acquire(self._sem, acquire_task)
             raise
         finally:
-            await self._leave_line()
+            with CancelScope(shield=True):
+                await self.leave_line()
 
     def release(self) -> None:
         if self._in_flight > 0:
@@ -134,8 +139,9 @@ class Lane:
         self, request: Disconnectable
     ) -> AsyncIterator[bytes | None]:
         """Yield keepalives, then ``None`` once the in-flight slot is held."""
-        async for chunk in self._acquire(request, emit_keepalive=True):
-            yield chunk
+        async with aclosing(self._acquire(request, emit_keepalive=True)) as waiting:
+            async for chunk in waiting:
+                yield chunk
         yield None
 
 
@@ -146,7 +152,10 @@ def _lanes() -> dict[str, Lane]:
         (settings.GROUP_B_MODEL_ALIAS, settings.GROUP_B_INFLIGHT),
     ]
     built = {
-        alias: Lane(alias, inflight, settings.MAX_WAITERS_PER_WORKER)
+        alias: Lane(
+            alias, inflight, settings.MAX_WAITERS_PER_WORKER,
+            upstream_key=settings.RIG1_UPSTREAM_API_KEY,
+        )
         for alias, inflight in groups
         if alias
     }

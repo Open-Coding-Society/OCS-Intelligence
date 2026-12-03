@@ -154,7 +154,7 @@ From blueprint §3. Verified against the code and [status](../status.md) as of 2
 | Item | State |
 |---|---|
 | OpenAI-style chat API with streaming | ✅ Live |
-| Per-student keys with quotas and revocation | ❌ One shared key |
+| Per-student keys with quotas and revocation | Issue, revoke, and track keys after [EC2 rollout](../operations/deploy-ec2.md). Quotas are deferred. |
 | One-click health page for replicas and GPUs | ⚠️ `/healthz` and orchestrator `/readyz` only. No GPU view. |
 | Logs that don't store what students typed | ⚠️ Not verified. See [data policy](../security/data-policy.md). |
 | Reproducible deploys with rollback | ⚠️ Units and templates in [`infra/`](../../infra/). No tagged releases or rollback procedure. |

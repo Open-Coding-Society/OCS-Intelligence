@@ -9,7 +9,7 @@ Call OCS Intelligence from curl or Python. The full list of endpoints and errors
 
 ## Before you start
 
-You need the student API key. It is **not in git**. Ask an operator, then put it in a local `.env` (gitignored):
+Ask an operator for an individual API key. Keep using your current key if you already have one. Put it in a local `.env` (gitignored).
 
 ```bash
 cp .env.example .env      # then set OCS_API_KEY
@@ -20,7 +20,7 @@ Never paste the key into issues, PRs, chat logs, or code.
 
 | Key | Who uses it | Where it lives |
 |---|---|---|
-| Student key (`OCS_API_KEY`) | Students calling the API | your `.env`; `PUBLIC_API_KEYS` on EC2 and the rig |
+| Student key (`OCS_API_KEY`) | Students calling the public API | Your local `.env` or editor settings |
 | Worker key | Orchestrator → `llama-server` only | rig env files. Clients never see it. |
 
 ## Pick a model
@@ -85,7 +85,7 @@ The GPUs can only run a few generations at once. Extra requests **wait in line**
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | `401 Missing or invalid authorization` | No `Authorization: Bearer` header | Load `.env`, check the header |
-| `401 Invalid API key` | Wrong key | Get the current key from an operator |
+| `401` or `403` with a key set | Invalid or blocked key | Check the value, then contact an operator |
 | `404 model_not_found` | Typo in `model` | Use a name from `/v1/models` |
 | `429 rate_limit_exceeded` | Line for that model is full | Wait 15 s and retry, or use the other model |
 | Empty `content` with `finish_reason: length` | Budget used up by reasoning | Raise `max_tokens` |

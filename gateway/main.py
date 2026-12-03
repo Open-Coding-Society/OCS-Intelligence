@@ -1,10 +1,12 @@
 """OCS Intelligence EC2 admission gateway — FastAPI application."""
 
 import logging
-from contextlib import asynccontextmanager
+from contextlib import aclosing, asynccontextmanager
 
+from anyio import CancelScope
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
+from starlette.types import Receive, Scope, Send
 
 from .auth import verify_api_key
 from .config import settings
@@ -20,6 +22,7 @@ logger = logging.getLogger("gateway")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    settings.validate_credentials()
     logger.info(
         "Admission gateway starting: upstream=%s A=%s inflight=%d B=%s inflight=%d waiters=%d",
         settings.UPSTREAM_URL,
@@ -79,11 +82,6 @@ async def healthz():
     return {"status": "ok"}
 
 
-def _upstream_key(lane: Lane, api_key: str) -> str:
-    """The key sent upstream: the lane's stored key (Rig 2), else the caller's."""
-    return lane.upstream_key or api_key
-
-
 async def _rig2_models() -> list[dict]:
     """Rig 2's model entries, or [] if Rig 2 is off or not answering."""
     lane = lanes.get(settings.RIG2_MODEL_ALIAS) if settings.RIG2_MODEL_ALIAS else None
@@ -91,7 +89,7 @@ async def _rig2_models() -> list[dict]:
         return []
     try:
         status, result = await proxy_get(
-            "/v1/models", _upstream_key(lane, ""), base_url=lane.upstream_url
+            "/v1/models", lane.upstream_key, base_url=lane.upstream_url
         )
     except Exception:
         logger.warning("Rig 2 /v1/models failed; listing Rig 1 only")
@@ -102,11 +100,11 @@ async def _rig2_models() -> list[dict]:
     return result.get("data", [])
 
 
-@app.get("/v1/models")
-async def list_models(api_key: str = Depends(verify_api_key)):
+@app.get("/v1/models", dependencies=[Depends(verify_api_key)])
+async def list_models():
     """Proxy model list (Rig 1, plus Rig 2 if configured); does not occupy a GPU lane."""
     try:
-        status, result = await proxy_get("/v1/models", api_key)
+        status, result = await proxy_get("/v1/models", settings.RIG1_UPSTREAM_API_KEY)
     except Exception:
         logger.exception("Upstream /v1/models failed")
         raise HTTPException(status_code=502, detail="Upstream communication failed")
@@ -117,10 +115,8 @@ async def list_models(api_key: str = Depends(verify_api_key)):
     return Response(content=result, status_code=status)
 
 
-@app.post("/v1/chat/completions")
-async def chat_completions(
-    request: Request, api_key: str = Depends(verify_api_key)
-):
+@app.post("/v1/chat/completions", dependencies=[Depends(verify_api_key)])
+async def chat_completions(request: Request):
     """Admit into a per-model lane, then proxy to the rig orchestrator."""
     body = await request.json()
     model = body.get("model", "")
@@ -130,39 +126,51 @@ async def chat_completions(
     if lane is None:
         raise _unknown_model_error(model)
 
+    if is_stream:
+        stream_options = body.get("stream_options")
+        if stream_options is not None and not isinstance(stream_options, dict):
+            raise HTTPException(status_code=400, detail="stream_options must be an object")
+        # LiteLLM uses the final worker usage frame for accounting and decides
+        # whether to expose that frame according to the original client options.
+        body["stream_options"] = {**(stream_options or {}), "include_usage": True}
+
     try:
         await lane.enter_line()
     except LaneFull:
         raise _lane_full_error()
 
     if is_stream:
-        return await _handle_streaming(request, lane, body, api_key)
-    return await _handle_blocking(request, lane, body, api_key)
+        return _handle_streaming(request, lane, body)
+    return await _handle_blocking(request, lane, body)
 
 
-async def _handle_streaming(
-    request: Request, lane: Lane, body: dict, api_key: str
-):
+def _handle_streaming(request: Request, lane: Lane, body: dict) -> StreamingResponse:
+    started = False
+
     async def event_generator():
+        nonlocal started
+        started = True
         acquired = False
         try:
-            async for item in lane.wait_streaming(request):
-                if item is None:
-                    acquired = True
-                    break
-                yield item
-            async for chunk in proxy_streaming(
-                "/v1/chat/completions",
-                body,
-                _upstream_key(lane, api_key),
-                base_url=lane.upstream_url,
-            ):
-                if await request.is_disconnected():
-                    logger.info(
-                        "Client disconnected, stopping stream (%s)", lane.name
-                    )
-                    break
-                yield chunk
+            async with aclosing(lane.wait_streaming(request)) as waiting:
+                async for item in waiting:
+                    if item is None:
+                        acquired = True
+                        break
+                    yield item
+            async with aclosing(
+                proxy_streaming(
+                    "/v1/chat/completions",
+                    body,
+                    lane.upstream_key,
+                    base_url=lane.upstream_url,
+                )
+            ) as upstream:
+                async for chunk in upstream:
+                    if await request.is_disconnected():
+                        logger.info("Client disconnected, stopping stream (%s)", lane.name)
+                        break
+                    yield chunk
         except ClientGone:
             logger.info("Client gone while queued or streaming (%s)", lane.name)
             return
@@ -181,8 +189,21 @@ async def _handle_streaming(
             if acquired:
                 lane.release()
 
-    return StreamingResponse(
-        event_generator(),
+    events = event_generator()
+
+    class LaneStreamingResponse(StreamingResponse):
+        async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+            try:
+                await super().__call__(scope, receive, send)
+            finally:
+                # ASGI send can fail before the first iteration or at a yield.
+                with CancelScope(shield=True):
+                    await events.aclose()
+                    if not started:
+                        await lane.leave_line()
+
+    return LaneStreamingResponse(
+        events,
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",
@@ -192,9 +213,7 @@ async def _handle_streaming(
     )
 
 
-async def _handle_blocking(
-    request: Request, lane: Lane, body: dict, api_key: str
-):
+async def _handle_blocking(request: Request, lane: Lane, body: dict):
     acquired = False
     try:
         await lane.wait_blocking(request)
@@ -206,7 +225,7 @@ async def _handle_blocking(
         status, result = await proxy_blocking(
             "/v1/chat/completions",
             body,
-            _upstream_key(lane, api_key),
+            lane.upstream_key,
             base_url=lane.upstream_url,
         )
         if isinstance(result, dict):

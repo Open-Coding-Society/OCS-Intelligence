@@ -34,6 +34,8 @@ Streaming metrics based on the Artificial Analysis performance methodology ([`me
 
 The requests go through the public API. A sample that got a gateway `: queued` comment is flagged `includes_queue`. It stays in the raw repeats but is **left out of the aggregates** (counted as `excluded_queue`). Benchmark when the class isn't using the service, or most samples will be excluded.
 
+When the EC2 key service is in the path, its `: ping` keepalives indicate stream silence. They do not distinguish a queued request from model prefill. Public latency measurements can include queue time on that deployment.
+
 ## Workloads
 
 Prompts of 1k, 10k, and 100k input tokens (o200k_base), built from original filler text ([`workloads.py`](../../benchmark/workloads.py)). The benchmark skips workloads when input + `max_tokens` exceeds the context set in [`models.py`](../../benchmark/models.py). Bonsai's single-GPU context skips the 100k workload.

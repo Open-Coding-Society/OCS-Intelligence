@@ -39,13 +39,13 @@ Nothing in Copilot’s config changed.
 |---|---|
 | Base URL | `https://ai.opencodingsociety.com/v1` |
 | Protocol | OpenAI Chat Completions, streaming or blocking |
-| Auth | Shared Bearer key (checked **before** you join the line) |
+| Auth | Students send a Bearer key to the EC2 key service before they can join a line |
 
 If a GPU slot is free, the request goes through. Time-to-first-token is the model, not the queue.
 
-If the slot is busy and the line has room, the HTTPS connection **stays open**. Streaming clients may see SSE comments (`: queued`) every ~15 seconds. OpenAI clients ignore comments; Nginx and Copilot see a live socket instead of an idle timeout.
+If the slot is busy and the line has room, the HTTPS connection stays open. The edge sends SSE keepalive comments about every 15 seconds. OpenAI clients ignore comments.
 
-If the line is full, the gateway answers immediately:
+If the line is full, the internal gateway answers immediately:
 
 ```json
 {"detail":{"error":{"message":"Too many requests. Please retry later.","type":"rate_limit_error","code":"rate_limit_exceeded"}}}
@@ -147,7 +147,7 @@ flowchart TD
 3. **Admit or 429.** Occupancy is `waiting + in_flight`. Cap is `inflight_limit + max_waiters`. A burst of five 27B requests is allowed (1 will run, 4 wait). The sixth is rejected before any GPU work.
 4. **One `Semaphore.acquire()` task per request.** Timing out and retrying acquire would cancel it and send the student to the **back** of the line. The gateway waits on that single task, and uses the wait only to emit keepalives and poll disconnect.
 5. **Leave the waiter count when the GPU slot is taken** (or when the client is gone). Holding the semaphore is in-flight, not waiting.
-6. **Proxy is dumb on purpose.** Same JSON body, same student Bearer key (the rig still authenticates). SSE bytes pass through. `X-Accel-Buffering: no` so Nginx does not hoard tokens.
+6. The gateway sends the appropriate private rig credential and asks the worker to include usage on streams. It forwards SSE to LiteLLM, which records usage and streams to the client.
 7. **Release in `finally`.** A failed upstream, a finished stream, or a closed tab all give the slot to the next waiter.
 
 ### FIFO, keepalives, and disconnect
@@ -213,7 +213,7 @@ That is the whole product: a slow, honest GPU cluster that **fails in a language
 |---|---|
 | [`gateway/main.py`](../../gateway/main.py) | FastAPI: auth, 404/429, streaming vs blocking |
 | [`gateway/lanes.py`](../../gateway/lanes.py) | Per-model FIFO semaphore, occupancy, keepalives, cancel |
-| [`gateway/auth.py`](../../gateway/auth.py) | Bearer check against `PUBLIC_API_KEYS` |
+| [`gateway/auth.py`](../../gateway/auth.py) | Check the local service credential |
 | [`gateway/proxy.py`](../../gateway/proxy.py) | httpx to `http://100.75.123.203:9000` |
 | [`gateway/config.py`](../../gateway/config.py) | Caps and timeouts from env |
 | [`infra/ec2/ocs-gateway.service`](../../infra/ec2/ocs-gateway.service) | `127.0.0.1:9100`, `--workers 1` |
@@ -225,7 +225,7 @@ Deployed paths: [hosts](../reference/hosts.md#ec2). Every env var: [configuratio
 
 ## Honest limits
 
-- **Shared student key.** The line is first-come, not per person. One retry loop can fill both lanes. Per-student keys are the next fairness step; they are not implemented.
+- The queues run first-come, first-served per model. Per-key caps are deferred under [decision 0015](../decisions/0015-student-keys-on-ec2.md).
 - **No max_tokens cap.** A long 27B generation holds the only quality slot until it finishes.
 - **Rig `:9000` is still reachable on NetBird.** Anyone who talks to the orchestrator directly skips the line. UFW was deferred.
 - **Worker A is still slower than the old 7-GPU Ollama baseline.** The gateway keeps that model from falling over. It does not make it faster.

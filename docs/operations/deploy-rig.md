@@ -50,7 +50,7 @@ TENSOR_SPLIT=11,8,8,8,8,8,8,8,8   # GPU 0 is the 11 GB 1080 Ti; 9 cards since 20
 LLAMA_EXTRA_ARGS=-ub 1024
 ```
 
-`GROUP_B_MODEL_ALIAS=` is empty in the template on purpose. That drops Worker B, so `/v1/models` lists only `qwen3.8:27b`. Never leave `PUBLIC_API_KEYS` empty: empty means any Bearer token is accepted.
+`GROUP_B_MODEL_ALIAS=` is empty in the template on purpose. That drops Worker B, so `/v1/models` lists only `qwen3.8:27b`. Set `PUBLIC_API_KEYS` to the private integration credentials. An empty allowlist denies access.
 
 ## Before you start
 
@@ -145,7 +145,7 @@ mkdir -p /opt/ocs-orchestrator /var/lib/ocs-orchestrator /etc/ocs-orchestrator
 cp -r orchestrator /opt/ocs-orchestrator/
 python3 -m venv --system-site-packages /opt/ocs-orchestrator/.venv
 cp infra/rig/orchestrator.env.template /etc/ocs-orchestrator/orchestrator.env
-# edit: WORKER_API_KEY (same secret as step 4) and PUBLIC_API_KEYS (the student key, same as EC2)
+# edit: WORKER_API_KEY (same secret as step 4) and PUBLIC_API_KEYS (include EC2’s RIG1_UPSTREAM_API_KEY)
 chmod 0600 /etc/ocs-orchestrator/orchestrator.env
 cp infra/rig/ocs-orchestrator.service /etc/systemd/system/
 systemctl daemon-reload && systemctl enable --now ocs-orchestrator
@@ -156,7 +156,7 @@ systemctl daemon-reload && systemctl enable --now ocs-orchestrator
 ```bash
 curl http://127.0.0.1:9000/healthz                  # {"status":"ok"}
 curl http://127.0.0.1:9000/readyz                   # {"status":"ready"}
-curl -H "Authorization: Bearer $STUDENT_KEY" http://127.0.0.1:9000/v1/models
+curl -H "Authorization: Bearer $RIG1_SERVICE_KEY" http://127.0.0.1:9000/v1/models
 curl http://127.0.0.1:9000/v1/models                # 401 without a key
 ```
 
