@@ -1,11 +1,11 @@
 ---
 status: current
-last_verified: 2026-12-02
+last_verified: 2026-12-03
 ---
 
 # Status
 
-Rig 1 and EC2 were checked over NetBird SSH on **2026-11-30** for the [Bonsai cutover](../evidence/captures/2026-11-30-single-gpu-bonsai.md) and [context expansion](../evidence/captures/2026-11-30-bonsai-context-expansion.md). The last direct hardware inspection of Rig 2 was on **2026-10-19** ([evidence](../evidence/captures/2026-10-19-rig2-ninth-gpu-driver-580.md)).
+Rig 1 and EC2 were checked over NetBird SSH on **2026-11-30** for the [Bonsai cutover](../evidence/captures/2026-11-30-single-gpu-bonsai.md) and [context expansion](../evidence/captures/2026-11-30-bonsai-context-expansion.md). Rig 2 was checked over NetBird SSH on **2026-12-03** for the [`inferssd` inspection](../evidence/captures/2026-12-03-rig2-inferssd-inspection.md) (last full hardware inventory: **2026-10-19**, [evidence](../evidence/captures/2026-10-19-rig2-ninth-gpu-driver-580.md)).
 
 **How it works:** [architecture overview](./architecture/overview.md) · **Where things are:** [hosts](./reference/hosts.md), [configuration](./reference/configuration.md), [hardware](./architecture/hardware.md) · **How we got here:** [deployment log](../evidence/captures/2026-09-18-rig1-deployment-log.md) · **What's next:** [roadmap](./project/roadmap.md)
 
@@ -26,7 +26,8 @@ The [public API key cutover](../evidence/captures/2026-12-02-key-service-cutover
 | EC2 key service | ✅ LiteLLM and PostgreSQL authenticate keys and record usage. The shared credential was revoked. Scheduled backups await encrypted storage verification. |
 | EC2 Nginx `/v1/` route | ✅ Public model list and chat completions go to LiteLLM. `/` still serves Open WebUI. |
 | Open WebUI | ✅ One active OCS connection through LiteLLM with its own service key. It lists all three OCS models. |
-| Rig 2 worker (`qwen3.6:35b-a3b` MoE, all 9 GPUs, port 8081) | ✅ Running, healthy (2026-10-19). ~27.7 tok/s generation, 2 slots × 262k context ([0009](./decisions/0009-rig2-moe-behind-open-webui.md)). Ninth GPU added and driver moved to 580 that day ([evidence](../evidence/captures/2026-10-19-rig2-ninth-gpu-driver-580.md)) |
+| Rig 2 worker (`qwen3.6:35b-a3b` MoE, GPUs 1–8, port 8081) | ✅ Running, healthy (checked 2026-12-03; up since 2026-11-20). `worker.env` pins the 8 GTX 1070s (`524288` context, `PARALLEL=2`); GPU 0 moved to `inferssd-systemd` ([evidence](../evidence/captures/2026-12-03-rig2-inferssd-inspection.md)). Earlier 9-GPU check measured ~27.7 tok/s ([0009](./decisions/0009-rig2-moe-behind-open-webui.md)) |
+| Rig 2 `inferssd-systemd` (`Qwen3.8-Flash-Next-IQ4_XS`, GPU 0, port 8080) | ✅ Running inside Docker (`inferssd 0.1.5`, 8192 context, 2026-12-03). Binds `127.0.0.1:8080` inside the container bridge, so host `127.0.0.1:8080` returns empty; not wired to `ocs-orchestrator` ([evidence](../evidence/captures/2026-12-03-rig2-inferssd-inspection.md)) |
 | Rig 2 orchestrator (`:9000`, one model) | ✅ Routes the Rig 2 model with a private integration credential. Its direct route rejects the revoked shared key. |
 | `ai2.opencodingsociety.com` | 🛑 Not pursued. A teammate's TLS cert and Nginx site exist on EC2 (answers `301` to itself). Left untouched |
 | **Open issue:** Worker A throughput | ⚠️ 8.7 tok/s, *slower* than the 12.5 tok/s baseline. NCCL deferred. See below. |

@@ -9,7 +9,14 @@ All public API callers use a LiteLLM virtual key. See [deployment status](../sta
 
 ## Operator access
 
-From an authorized NetBird peer, forward a local port to LiteLLM on EC2. If local forwarding is already enabled on the EC2 NetBird server, run `netbird ssh -L 14000:127.0.0.1:4000 root@ip-172-31-42-43.netbird.cloud` and open `http://127.0.0.1:14000/ui`. Sign in as `admin` with the master key from the protected EC2 configuration. Operators can also call the management API on `http://127.0.0.1:4000` directly from the EC2 shell. [NetBird SSH forwarding](https://docs.netbird.io/manage/peers/ssh) · [LiteLLM key management](https://docs.litellm.ai/docs/proxy/virtual_keys)
+Open a tunnel from an authorized NetBird peer. Run the first command for a native client or the second for the repo's host-network Docker client.
+
+```bash
+netbird ssh --no-browser -L 127.0.0.1:14000:127.0.0.1:4000 root@ip-172-31-42-43.netbird.cloud
+docker exec -it netbird-client netbird ssh --no-browser -L 127.0.0.1:14000:127.0.0.1:4000 root@ip-172-31-42-43.netbird.cloud
+```
+
+Approve the NetBird sign-in, keep the terminal open, and visit [the dashboard on localhost](http://127.0.0.1:14000/ui). Sign in as `admin` with the master key from the protected EC2 configuration. The EC2 NetBird SSH server must have local port forwarding enabled. Operators can also call the management API from the EC2 shell at `http://127.0.0.1:4000`. [NetBird SSH forwarding](https://docs.netbird.io/manage/peers/ssh) · [LiteLLM key management](https://docs.litellm.ai/docs/proxy/virtual_keys)
 
 For shell use, this Bash function passes the master key to curl through standard input.
 

@@ -36,7 +36,8 @@ The EC2 loopback ports for LiteLLM and PostgreSQL come from the [key service dep
 | Rig | `127.0.0.1` | 8082 | `ocs-llama-b` (Worker B, see [status](../status.md) for the live model) | Rig only |
 | Rig | — | 3000 | Open WebUI (Docker). Its OCS model connection uses `https://ai.opencodingsociety.com/v1` | EC2 and `outbound-only` peers over NetBird (Nginx `/` proxies to it) |
 | Rig 2 | `0.0.0.0` | 9000 | `ocs-orchestrator` (one model) | EC2, Rig 1, and `outbound-only` peers over NetBird ([policies](../architecture/network.md#access-policies)), **and anything on the OCS LAN** (same as Rig 1) |
-| Rig 2 | `127.0.0.1` | 8081 | `ocs-llama` (`qwen3.6:35b-a3b`, all 9 GPUs) | Rig 2 only |
+| Rig 2 | `127.0.0.1` | 8081 | `ocs-llama` (`qwen3.6:35b-a3b`, GPUs 1–8) | Rig 2 only |
+| Rig 2 | `127.0.0.1` | 8080 | `inferssd-systemd` Docker proxy (container `inferssd-server` binds `127.0.0.1:8080` inside bridge; GPU 0) | Inside `inferssd-systemd` only |
 
 ## systemd services
 
@@ -96,6 +97,7 @@ Same layout as Rig 1 for CUDA (`/usr/local/cuda-12.6/`), llama.cpp (`/opt/llama.
 | `/home/ocs/OCS-Intelligence/` | A clone of this repo, owned by user `ocs` |
 | `/srv/ocs-intelligence/models/qwen3.6-35b-a3b-ud-q4_k_xl.gguf` | The served model: a plain file from Hugging Face (`unsloth/Qwen3.6-35B-A3B-GGUF`, 22,360,456,160 B, SHA-256 `707a55a8…4f450`), not an Ollama blob |
 | `/root/ocs-deploy/` | The orchestrator bundle copied in on 2026-10-15, the temporary `PUBLIC_API_KEYS` value, `worker.env.bak-qwen3.8` (the env from before the model switch), and `pull-moe.sh`, the model download script (repo copy: [`infra/rig2/pull-moe.sh`](../../infra/rig2/pull-moe.sh)) |
+| Docker container `inferssd-systemd` | Runs `inferssd 0.1.5` on GPU 0 (GTX 1080 Ti) via `/root/start.sh` (repo copies: [`infra/rig2/inferssd-systemd.sh`](../../infra/rig2/inferssd-systemd.sh), [`infra/rig2/inferssd-start.sh`](../../infra/rig2/inferssd-start.sh)); data volume `inferssd-data` (`/var/lib/docker/volumes/inferssd-data/_data`) mounted at `/root/.local/share/inferssd` |
 
 ### Model files
 

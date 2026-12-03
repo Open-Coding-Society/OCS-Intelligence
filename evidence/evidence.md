@@ -57,5 +57,6 @@ Create `benchmarks/` and `weekly/` when you add their first file.
 | 2026-11-30 | [Bonsai context expansion](./captures/2026-11-30-bonsai-context-expansion.md). One 81,920-token slot on the GTX 1070, with a 20,512-token public prompt verified. |
 | 2026-12-02 | [EC2 key service private staging](./captures/2026-12-02-key-service-stage.md). Usage attribution and revocation checked before cutover. |
 | 2026-12-02 | [Public API key cutover](./captures/2026-12-02-key-service-cutover.md). New keys accepted, shared key revoked, and Open WebUI moved onto LiteLLM for all OCS models. |
+| 2026-12-03 | [Rig 2 `inferssd` inspection](./captures/2026-12-03-rig2-inferssd-inspection.md). Read-only check: `inferssd-systemd` container serving `Qwen3.8-Flash-Next-IQ4_XS` on GPU 0 (`127.0.0.1:8080` inside container); `ocs-llama` (`qwen3.6:35b-a3b`) moved to GPUs 1–8. |
 
 Add a row for each new record, newest last. This week's work that a playbook should cover goes in [pending playbook material](./pending-playbook.md), sorted by week and category, until a playbook picks it up.

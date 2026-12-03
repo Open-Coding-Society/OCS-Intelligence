@@ -15,6 +15,15 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 
 ## Week of 2026-11-30
 
+### Inference and models
+
+#### 2026-12-03: Rig 2 `inferssd` inspection
+
+- Read-only inspection of `ocs-intelligence-rig2` over NetBird SSH ([capture](./captures/2026-12-03-rig2-inferssd-inspection.md)).
+- Docker container `inferssd-systemd` (`inferssd-img`, `inferssd 0.1.5`) is running `inferssd-server` on **GPU 0** (GTX 1080 Ti, 11,094 / 11,264 MiB VRAM), serving `Qwen3.8-Flash-Next-IQ4_XS` (91 GiB, 3 shards) with `--context 8192` via `/root/start.sh` in `pts/0`.
+- `ocs-llama.service` (`qwen3.6:35b-a3b`, `--ctx-size 524288`, port `8081`) and `ocs-orchestrator.service` (`:9000`) remain active, with `worker.env` pinned to **GPUs 1–8** (8 × GTX 1070) instead of all 9.
+- Open items: `inferssd-server` binds `127.0.0.1:8080` inside the container's bridge network (so host `127.0.0.1:8080` port forwarding returns empty), and `/dev/sda2` is at 90% (24 GiB free).
+
 ### Gateway and API
 
 #### 2026-12-02. Student keys and usage on EC2
