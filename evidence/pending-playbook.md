@@ -210,3 +210,10 @@ Follows the 2026-11-13 entry below.
   - **Tested with forced failures**, with a cable in as a safety net: on #6 (networkd: `netplan-wpa-wlp2s0` restarted, reconnected in seconds, the next real check logged "OK again") and on #0 (NetworkManager: `nmcli device disconnect/connect`, back on `.50`).
   - Rolled out to the other 27: all `failed=0`. `health.py` now checks the timer and shows Wi-Fi restarts in the last 24 h (`wifi-fix N`, flagged above 3).
   - **Result:** `health.py` reported **29 of 29 OK**, the first fully clean run.
+
+**2026-12-03: wiring decision for the Mac mini cluster (decision 0016, proposed).**
+- **Options weighed with the team:** one big switch, or smaller switches below a central one (24-port plus the 8-port on hand, or 16-port plus 8-ports).
+- **What matters:** per-port speed is the same (1 Gb/s, non-blocking) on all of them. What differs is the 1 Gb/s link a group of switches shares to the rest. For inference that's irrelevant: requests are KB, and model copies are capped by silver's own 1 Gb/s port. For training (data-parallel gradient exchange every step), it slows every step.
+- **The team expects both inference and training**, so: **one 48-port unmanaged gigabit switch**, every Mac mini on it (#0 and #25 included), plus one cable to the router. The router stays out of Mac-to-Mac traffic.
+- **Afterwards:** wired becomes the main link (metrics swapped fleet-wide), Wi-Fi the watchdog-protected backup, and Ray uses `.10+N`.
+- **Shopping:** to be shortlisted on Amazon through a Windows Claude Code session with `--chrome`, since Claude in Chrome isn't supported from WSL. The C: guard hook got a one-folder exception for `Downloads\claude-satellite` (user-approved, 2026-12-02). The satellite runs, but the Chrome extension wasn't connected yet.
