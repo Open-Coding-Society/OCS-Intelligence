@@ -12,11 +12,11 @@ The shared public key makes it difficult to attribute traffic or replace a singl
 
 ## Decision
 
-Run self-hosted LiteLLM with PostgreSQL on EC2 for individual keys and usage records. Keep the existing public endpoint and GPU admission gateway. Use distinct service credentials on the private hops. Keep the existing public credentials valid through permanent mappings, with usage attributed to the credential presented.
+Run self-hosted LiteLLM with PostgreSQL on EC2 for individual keys and usage records. Keep the existing public endpoint and GPU admission gateway. Use distinct service credentials on the private hops. Revoke the shared public credential. Route the public model catalog and chat completions through LiteLLM, with usage attributed to each individual key.
 
 ## Consequences
 
-Operators can issue or block individual keys and inspect model and token usage from EC2. The service has a database to maintain, and restore must preserve both the database and the legacy mapping. Anyone who shares a legacy key also shares that reporting identity.
+Operators can issue or block individual keys and inspect model and token usage from EC2. The service has a database to maintain. Existing clients need an individual key after the cutover.
 
 ## Blueprint
 

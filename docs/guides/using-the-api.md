@@ -9,7 +9,7 @@ Call OCS Intelligence from curl or Python. The full list of endpoints and errors
 
 ## Before you start
 
-Ask an operator for an individual API key. Keep using your current key if you already have one. Put it in a local `.env` (gitignored).
+Ask an operator for an individual API key and put it in a local `.env` (gitignored). The old shared key was revoked at the December 2 cutover.
 
 ```bash
 cp .env.example .env      # then set OCS_API_KEY

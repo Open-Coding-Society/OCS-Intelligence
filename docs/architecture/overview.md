@@ -45,20 +45,19 @@ flowchart LR
     end
     C -->|HTTPS /v1/*| N
     W -->|HTTPS /| N
-    N -->|Chat and model catalog authorization| K
+    N -->|Chat and model catalog| K
     K -->|Chat| G
     K -->|Keys and usage| D
-    N -->|Authorized model catalog and health| G
+    N -->|Health| G
     N -->|/ over NetBird| UI
     G -->|auth → wait line → proxy<br/>over NetBird| O
     O -->|by model name| A
     O -->|by model name| B
-    UI -->|Rig 1 models: HTTPS /v1| N
-    UI -->|Rig 2 model, over NetBird| O2
+    UI -->|OCS models: HTTPS /v1| N
     O2 --> M
 ```
 
-Open WebUI's backend calls models over the OpenAI API: Rig 1's through the public `/v1` (so through the gateway and wait line), Rig 2's straight to Rig 2's orchestrator ([0009](../decisions/0009-rig2-moe-behind-open-webui.md)).
+Open WebUI calls all OCS models through the same public OpenAI-compatible API.
 
 Tokens stream back as Server-Sent Events. LiteLLM records completion usage and sends keepalives during quiet periods.
 
@@ -72,7 +71,7 @@ Tokens stream back as Server-Sent Events. LiteLLM records completion usage and s
 | NetBird | both | Private overlay between EC2 and the rig. The rig has no public exposure. | [network](./network.md) |
 | Orchestrator | rig | Routes by model, supplies the worker credential, and polls worker health | [orchestrator](./orchestrator.md) |
 | Worker A / B | rig | `llama-server` processes pinned to GPU groups | [workers](./workers.md) |
-| Open WebUI | rig (Docker) | Browser chat. The page skips the gateway; its calls to Rig 1's models go through it, its calls to Rig 2's model don't. | [hosts](../reference/hosts.md#ports) |
+| Open WebUI | rig (Docker) | Browser chat with one API connection for the OCS models. | [hosts](../reference/hosts.md#ports) |
 
 Addresses and ports: [hosts](../reference/hosts.md). Env vars: [configuration](../reference/configuration.md). Endpoints and errors: [API](../reference/api.md).
 

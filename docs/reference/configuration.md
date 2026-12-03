@@ -26,7 +26,7 @@ Template: [`infra/ec2/gateway.env.template`](../../infra/ec2/gateway.env.templat
 | Variable | Default | Meaning |
 |---|---|---|
 | `UPSTREAM_URL` | `http://100.75.123.203:9000` | Rig orchestrator |
-| `GATEWAY_INBOUND_API_KEY` | empty (required) | Credential shared with LiteLLM and the EC2 model catalog proxy |
+| `GATEWAY_INBOUND_API_KEY` | empty (required) | Credential LiteLLM sends to the EC2 admission gateway |
 | `RIG1_UPSTREAM_API_KEY` | empty (required) | Credential the gateway sends to Rig 1. Include it in the Rig 1 orchestrator allowlist. |
 | `GROUP_A_MODEL_ALIAS` | `qwen3.8:27b` | Model name for lane A |
 | `GROUP_B_MODEL_ALIAS` | `bonsai2.5:27b` | Model name for lane B. Set it empty (`GROUP_B_MODEL_ALIAS=`) for no lane B (Rig 2) |

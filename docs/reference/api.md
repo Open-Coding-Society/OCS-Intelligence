@@ -15,9 +15,9 @@ Send `Authorization: Bearer <OCS_API_KEY>` on model catalog and completion reque
 | Method | Path | Auth | Uses a GPU slot | Notes |
 |---|---|---|---|---|
 | `GET` | `/healthz` | no | no | Gateway liveness: `{"status":"ok"}`. Doesn't check the rig. |
-| `GET` | `/v1/models` | yes | no | Lists the models below. Skips the wait line. |
+| `GET` | `/v1/models` | yes | no | Lists the aliases configured in LiteLLM. Skips the wait line. |
 | `POST` | `/v1/chat/completions` | yes | yes | Blocking or `"stream": true` (SSE). Goes through the [wait line](../architecture/gateway.md). |
-| `GET` | `/` and everything else | Open WebUI login | — | Open WebUI (browser chat). `/api/version` returns its version. Chats with Rig 1's models wait in the gateway line; chats with Rig 2's model don't. |
+| `GET` | `/` and everything else | Open WebUI login | — | Open WebUI (browser chat). `/api/version` returns its version. OCS model requests go through LiteLLM and the admission gateway. |
 
 Anything else OpenAI offers (embeddings, completions, images, tools, …) isn't implemented.
 

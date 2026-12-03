@@ -9,7 +9,7 @@ This procedure installs the key service and admission gateway together. See [sta
 
 ## Prepare the key service
 
-Use an operator shell on EC2 through [NetBird](../guides/netbird-access.md). Confirm Docker Compose is installed, ports `4000` and `5433` are free on loopback, and the PostgreSQL volume and backup directory will live on encrypted EBS. Check `nginx -V` for `--with-http_auth_request_module` and keep the existing [WebSocket upgrade map](../../infra/ec2/nginx-websocket-upgrade.conf) loaded. Keep access to the existing gateway and Rig 1 available during the maintenance window.
+Use an operator shell on EC2 through [NetBird](../guides/netbird-access.md). Confirm Docker Compose is installed, ports `4000` and `5433` are free on loopback, and the PostgreSQL volume and backup directory will live on encrypted EBS. Keep the existing [WebSocket upgrade map](../../infra/ec2/nginx-websocket-upgrade.conf) loaded. Keep access to the existing gateway and Rig 1 available during the maintenance window.
 
 From the release checkout on EC2, install the key service and verify the exact LiteLLM image with [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/).
 
@@ -36,7 +36,7 @@ systemctl enable --now ocs-key-service.service
 curl -fsS http://127.0.0.1:4000/health/readiness
 ```
 
-Create the non-expiring [legacy mappings](./api-keys.md#preserve-legacy-keys) from the old gateway allowlist before replacing its env file. Use the same [operator guide](./api-keys.md#issue-and-replace-keys) to issue two test keys and an Open WebUI service key. Back up the database and map before switching traffic.
+Use the [operator guide](./api-keys.md#issue-and-replace-keys) to issue two test keys and an Open WebUI service key. Enable backups once you have verified encrypted storage.
 
 ```bash
 systemctl enable --now ocs-key-service-backup.timer
@@ -59,9 +59,9 @@ Install the new `gateway/` in a separate release directory before replacing the 
 
 ## Stage, then switch Nginx
 
-Use an isolated staging host for the full stack. On the production EC2 host, an alternative is to temporarily run the new admission release on `127.0.0.1:9101`, with its new env and one worker. During that check, set the LiteLLM backend to port `9101`. Copy the HTTPS server from [the Nginx site](../../infra/ec2/llm-relay-nginx.conf) into a private stage vhost, listen only on `127.0.0.1:9443`, and point the stage model catalog and health endpoint at `9101`. Load each of the site's `map` directives once at HTTP scope. The public vhost can continue serving its existing gateway until cutover.
+Use an isolated staging host for the full stack. On the production EC2 host, an alternative is to temporarily run the new admission release on `127.0.0.1:9101`, with its new env and one worker. During that check, set the LiteLLM backend to port `9101`. Copy the HTTPS server from [the Nginx site](../../infra/ec2/llm-relay-nginx.conf) into a private stage vhost, listen only on `127.0.0.1:9443`, and point the stage health endpoint at `9101`. The model catalog and chat completions both go to LiteLLM. Load each of the site's `map` directives once at HTTP scope. The public vhost can continue serving its existing gateway until cutover.
 
-From this private entry point, verify that each old credential works without editing its value, the two test keys accrue separate request and token totals, and blocking one test key rejects it. Test blocking and streaming against every enabled rig model. Compare the input and output counts with workers using the same synthetic requests, check queue-full responses and keepalives, and confirm a cancelled client frees its queue or inference slot. Verify that no master key, student key, prompt, or reply is stored in request logs. Check that only the two intended public API routes reach LiteLLM and that stopping it returns a service error. Rehearse the [backup and restore](./api-keys.md#back-up-and-restore) with the stage data before enabling the public vhost.
+From this private entry point, verify that the two test keys accrue separate request and token totals and that blocking one test key rejects it. Test blocking and streaming against every enabled rig model. Compare the input and output counts with workers using the same synthetic requests, check queue-full responses and keepalives, and confirm a cancelled client frees its queue or inference slot. Verify that no master key, student key, prompt, or reply is stored in request logs. Check that only the two intended public API routes reach LiteLLM and that stopping it returns a service error. Rehearse the [backup and restore](./api-keys.md#back-up-and-restore) with the stage data before enabling the public vhost.
 
 At cutover, put the new release and env at their production paths. Restart the one-worker admission gateway on port `9100`, set the LiteLLM backend to port `9100`, and restart the key service if its configuration changed. Install the [Nginx site](../../infra/ec2/llm-relay-nginx.conf). Remove the temporary stage vhost and validate the public configuration before the reload.
 
@@ -72,8 +72,8 @@ curl -fsS http://127.0.0.1:9100/healthz
 nginx -t && systemctl reload nginx
 ```
 
-Update Open WebUI's connection to the public API with its dedicated service key. Remove legacy student credentials from the Rig 1 orchestrator allowlist and restart the service so those credentials continue through the metered public path. Preserve unrelated authenticated service integrations on both rigs. Run the [API smoke check](./runbook.md#3-confirm-health) and confirm each legacy key still works on the public endpoint. Record redacted results in [evidence](../../evidence/evidence.md).
+Configure Open WebUI to use its dedicated key with the public API for all OCS models. Remove the shared student credential from Rig 1's orchestrator allowlist and restart the service. Preserve unrelated authenticated service integrations. Run the [API smoke check](./runbook.md#3-confirm-health) and verify the revoked shared key fails on both public API routes. Record redacted results in [evidence](../../evidence/evidence.md).
 
 ## Roll back
 
-Keep the PostgreSQL data, protected secret files, and legacy mappings. Restore a verified key-service and admission release with the same internal credential separation. Validate Nginx before reloading. If no verified managed configuration is available, keep the WebUI and health locations and serve `503` on `/v1/` until the key service is restored. Once public traffic has switched, never restore the old direct-to-rig Nginx route or re-add student keys to the rig.
+Keep the PostgreSQL data and protected secret files. Restore a verified key-service and admission release with the same internal credential separation. Validate Nginx before reloading. If no verified managed configuration is available, keep the WebUI and health locations and serve `503` on `/v1/` until the key service is restored. Once public traffic has switched, never restore the old direct-to-rig Nginx route or re-add student keys to the rig.

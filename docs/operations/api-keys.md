@@ -5,7 +5,7 @@ last_verified: 2026-12-02
 
 # Student API keys and usage
 
-These procedures apply after the [EC2 key service cutover](./deploy-ec2.md). See [deployment status](../status.md) for the live configuration.
+All public API callers use a LiteLLM virtual key. See [deployment status](../status.md) for the live configuration.
 
 ## Operator access
 
@@ -37,16 +37,6 @@ admin_api http://127.0.0.1:4000/key/generate \
     --data '{"key_alias":"student-017"}'
 ```
 
-## Preserve legacy keys
-
-Before switching Nginx, inventory every distinct bearer value in the old EC2 gateway's `PUBLIC_API_KEYS`. In LiteLLM, issue a separate key for each value. Use a distinct alias such as `legacy-001` and leave expiration unset. For each pair run this on EC2 and enter the two values at the hidden prompts.
-
-```bash
-python3 /etc/ocs-key-service/configure.py add-legacy
-```
-
-The map matches the original token case exactly and is readable only by root. Reload Nginx after validating the configuration. Keep these mappings and their backing keys active indefinitely. Clients continue sending their existing values. An old key shared by several people has one reporting alias.
-
 ## Read usage
 
 In the LiteLLM UI, open **Logs**, set the date range, and filter by key alias and model. The per-request view shows input and output tokens. Reports count recorded chat requests. The model catalog, invalid keys, and some failed or interrupted requests are outside those counts. Detailed error records are disabled because provider error messages can contain request content. A completed stream uses the worker's reported usage when available. LiteLLM may estimate counts when that data is missing. The dollar totals are zero for the local models. Usage is flushed asynchronously to PostgreSQL. [LiteLLM Logs](https://docs.litellm.ai/docs/proxy/ui_logs) · [Usage reports](https://docs.litellm.ai/docs/proxy/cost_tracking)
@@ -71,16 +61,15 @@ SQL
 
 ## Back up and restore
 
-The nightly timer stores each PostgreSQL dump, protected `.env`, and matching legacy map under `/var/lib/ocs-key-service-backups/`. It retains seven days of bundles. Keep the database and this directory on encrypted EBS and include the volume in the host's recovery backups. The key service removes detailed database request logs after 30 days on its daily cleanup cycle. Daily aggregate usage and key records are separate from the detailed log.
+The nightly timer stores each PostgreSQL dump and protected `.env` under `/var/lib/ocs-key-service-backups/`. It retains seven days of bundles. Keep the database and this directory on encrypted EBS and include the volume in the host's recovery backups. The key service removes detailed database request logs after 30 days on its daily cleanup cycle. Daily aggregate usage and key records are separate from the detailed log.
 
 Run an on-demand backup with `systemctl start ocs-key-service-backup.service`. Check the timer and exit status with `systemctl list-timers ocs-key-service-backup.timer` and `systemctl status ocs-key-service-backup.service`. Record any newly blocked individual keys in the private operator log so revocations can be replayed after a restore.
 
-Rehearse the following on an isolated replacement instance. Use the same pinned configuration and an empty PostgreSQL volume. Restore the protected files with mode `0600`, then run the database restore before starting LiteLLM.
+Rehearse the following on an isolated replacement instance. Use the same pinned configuration and an empty PostgreSQL volume. Restore `.env` with mode `0600`, then run the database restore before starting LiteLLM.
 
 ```bash
 cd /etc/ocs-key-service
 install -m 0600 "$backup/.env" .env
-install -m 0600 "$backup/nginx-legacy.map" nginx-legacy.map
 python3 configure.py init
 docker compose up -d --wait postgres
 docker compose exec -T postgres pg_restore -U postgres --role=ocs_litellm \
@@ -89,4 +78,4 @@ docker compose exec -T postgres pg_restore -U postgres --role=ocs_litellm \
 docker compose up -d --wait
 ```
 
-Reconcile keys issued or blocked after the snapshot before routing traffic. Verify both an existing individual key and every legacy value, and check their aliases in historical usage.
+Reconcile keys issued or blocked after the snapshot before routing traffic. Verify an active key and a blocked key, and check their aliases in historical usage.
