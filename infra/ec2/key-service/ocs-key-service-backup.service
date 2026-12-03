@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up OCS API keys and usage
+Requires=ocs-key-service.service
+After=ocs-key-service.service
+
+[Service]
+Type=oneshot
+StateDirectory=ocs-key-service-backups
+StateDirectoryMode=0700
+ExecStart=/bin/bash /etc/ocs-key-service/backup.sh

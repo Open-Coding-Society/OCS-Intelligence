@@ -1,0 +1,46 @@
+name: ocs-key-service
+
+services:
+  postgres:
+    image: postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+    network_mode: host
+    command: ["postgres", "-c", "listen_addresses=127.0.0.1", "-p", "5433"]
+    environment:
+      PGPORT: "5433"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run configure.py init}
+      OCS_DB_PASSWORD: ${OCS_DB_PASSWORD:?Run configure.py init}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init.sh:/docker-entrypoint-initdb.d/10-ocs.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-p", "5433", "-U", "ocs_litellm", "-d", "ocs_litellm"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.112.0@sha256:7e26f198655a9c3f5e920a3de3f99cb6a12d8e9ace2fa6259a95909f1f208dcd
+    network_mode: host
+    command: ["--config", "/app/ocs-config.yaml", "--host", "127.0.0.1", "--port", "4000", "--num_workers", "1"]
+    environment:
+      DATABASE_URL: postgresql://ocs_litellm:${OCS_DB_PASSWORD:?Run configure.py init}@127.0.0.1:5433/ocs_litellm
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Run configure.py init}
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY:?Run configure.py init}
+      GATEWAY_INBOUND_API_KEY: ${GATEWAY_INBOUND_API_KEY:?Run configure.py init}
+      LITELLM_OFFLINE_MODE: "true"
+    volumes:
+      - ./litellm.yaml:/app/ocs-config.yaml:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:4000/health/readiness', timeout=3).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  pgdata:
