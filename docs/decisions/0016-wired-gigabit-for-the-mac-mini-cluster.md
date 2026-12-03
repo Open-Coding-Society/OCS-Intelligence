@@ -45,6 +45,10 @@ We chose **option 3**, because training needs all-to-all bandwidth, which only a
   - Tenda's TEG1050F ($159.99) was passed over for its short track record.
 - **Cables:** 30 Cable Matters Cat6, snagless, bare copper (not CCA), at about $2 each: either the 5 ft five-colour 5-packs ($59.94 for 30) or the team's 4 ft 10-pack deal (~$63).
   - The cheapest no-name packs were passed over: no independent information, an unknown seller, and the CCA risk.
+- **Ordered** (team, 2026-12-03):
+  - NETGEAR GS348 48-port switch ([B071KWTT8N](https://www.amazon.com/dp/B071KWTT8N))
+  - 3 packs of Ethernet cables ([B0F2RZF2Y5](https://www.amazon.com/dp/B0F2RZF2Y5))
+  - 4 white Mac mini power cables ([B0GXKCKJDR](https://www.amazon.com/dp/B0GXKCKJDR)), so #29 and #30 can come back into use, which puts 31 Mac minis on the switch. That needs 32 Ethernet cables, counting the one to the router.
 - **One cluster on one switch.** Splitting the 29 machines into two Ray clusters on the same non-blocking switch gives no speed gain and stops any job from using all 29. A group can be set aside inside one cluster with Ray resource labels.
 
 ## Consequences

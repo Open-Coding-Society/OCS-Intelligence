@@ -243,3 +243,13 @@ Follows the 2026-11-13 entry below.
     - Shortlists came from a Windows Claude Code satellite with `--chrome`, browse-only: 4 runs, about $6.30 of usage.
     - The cheapest qualifying options (Tenda TEG1050F, Cusnetx cables) were checked by web search. The Tenda is a real, current model with no long-term data; there was nothing at all on Cusnetx. The team chose established brands.
   - **Fire safety:** the team chose cement board under the equipment, plus extinguisher and smoke alarms; no fire blanket. Purchases are the team's.
+- **Ordered** (team, 2026-12-03):
+  - NETGEAR GS348 ([B071KWTT8N](https://www.amazon.com/dp/B071KWTT8N)), after weighing a 24-port plus the 8-port: same speed for inference, ring training and two separate clusters, but it holds exactly 29 with no spare ports. The 48 holds the whole fleet plus class use.
+  - 3 packs of Ethernet cables ([B0F2RZF2Y5](https://www.amazon.com/dp/B0F2RZF2Y5)).
+  - 4 white Mac mini power cables ([B0GXKCKJDR](https://www.amazon.com/dp/B0GXKCKJDR)), for #29 and #30 plus two spares.
+- **Cable count to check on arrival:** 31 Mac minis plus 1 uplink to the router means 32 Ethernet cables. Three 10-packs would be 2 short.
+- **When it arrives:**
+  - Set up #29 and #30 with the FIX stick (new key: check it's still valid); reservations `.39`/`.79` and `.40`/`.80`.
+  - Cable everything into the GS348, with one cable to the router.
+  - Swap route metrics fleet-wide to wired first, and point Ray at `.10+N`.
+  - Re-measure throughput, run `health.py`, and bring up one Ray cluster with #0 as head.
