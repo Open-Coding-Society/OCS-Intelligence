@@ -55,5 +55,7 @@ Create `benchmarks/` and `weekly/` when you add their first file.
 | 2026-11-03 | [Rig 1 speed tuning](./captures/2026-11-03-rig1-speed-tuning.md): baselines for both workers, 4 GB prompt cache caps, speculative decoding on Worker A (37.2 tok/s copying text, free generation unchanged); `-ub 1024` rejected |
 | 2026-11-30 | [Single-GPU Bonsai on Rig 1](./captures/2026-11-30-single-gpu-bonsai.md). Public routes verified and both Gemma 4 files removed. |
 | 2026-11-30 | [Bonsai context expansion](./captures/2026-11-30-bonsai-context-expansion.md). One 81,920-token slot on the GTX 1070, with a 20,512-token public prompt verified. |
+| 2026-12-02 | [EC2 key service private staging](./captures/2026-12-02-key-service-stage.md). Usage attribution and revocation checked before cutover. |
+| 2026-12-02 | [Public API key cutover](./captures/2026-12-02-key-service-cutover.md). New keys accepted, shared key revoked, and Open WebUI moved onto LiteLLM for all OCS models. |
 
 Add a row for each new record, newest last. This week's work that a playbook should cover goes in [pending playbook material](./pending-playbook.md), sorted by week and category, until a playbook picks it up.

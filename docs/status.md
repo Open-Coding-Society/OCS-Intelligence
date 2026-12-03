@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-11-30
+last_verified: 2026-12-02
 ---
 
 # Status
@@ -11,6 +11,8 @@ Rig 1 and EC2 were checked over NetBird SSH on **2026-11-30** for the [Bonsai cu
 
 ## Components
 
+The [public API key cutover](../evidence/captures/2026-12-02-key-service-cutover.md) was verified on **2026-12-02**. Earlier hardware and performance checks retain their original dates.
+
 | Component | Status |
 |---|---|
 | CUDA 12.6 toolkit on rig (`sm_61`/Pascal support) | ✅ Installed, verified |
@@ -20,12 +22,12 @@ Rig 1 and EC2 were checked over NetBird SSH on **2026-11-30** for the [Bonsai cu
 | Worker B (`bonsai2.5:27b`, 1 GPU, port 8082) | ✅ Running on GPU 4 with one 81,920-token slot, a `q4_0` KV cache, and plain decoding. A public streamed request with 20,512 input tokens passed. [Evidence](../evidence/captures/2026-11-30-bonsai-context-expansion.md) |
 | Ollama (old single-worker path) | 🛑 Stopped (freed for the two new workers) |
 | FastAPI orchestrator (on the rig, `:9000`) | ✅ Running, healthy; routes both models |
-| EC2 admission gateway (`127.0.0.1:9100`) | ✅ Running; auth + wait line, then proxy. Since 2026-10-29 it also routes `qwen3.6:35b-a3b` to Rig 2, sending Rig 2's Open WebUI key, so the one student key reaches all three models ([0012](./decisions/0012-gateway-routes-rig2-with-stored-key.md), [evidence](../evidence/captures/2026-10-29-ec2-gateway-rig2-lane.md)) |
-| EC2 Nginx `/v1/` route | ✅ Live → localhost gateway; `/` still Open WebUI |
-| Open WebUI | ✅ Gateway model feed verified on 2026-11-30 with the configured Open WebUI connection. The feed lists Bonsai and both Qwen IDs. Admin password reset recorded on 2026-10-15 ([evidence](../evidence/captures/2026-10-15-open-webui-admin-password-reset.md)) |
+| EC2 admission gateway (`127.0.0.1:9100`) | ✅ Running behind LiteLLM with all three model lanes and private rig credentials |
+| EC2 key service | ✅ LiteLLM and PostgreSQL authenticate keys and record usage. The shared credential was revoked. Scheduled backups await encrypted storage verification. |
+| EC2 Nginx `/v1/` route | ✅ Public model list and chat completions go to LiteLLM. `/` still serves Open WebUI. |
+| Open WebUI | ✅ One active OCS connection through LiteLLM with its own service key. It lists all three OCS models. |
 | Rig 2 worker (`qwen3.6:35b-a3b` MoE, all 9 GPUs, port 8081) | ✅ Running, healthy (2026-10-19). ~27.7 tok/s generation, 2 slots × 262k context ([0009](./decisions/0009-rig2-moe-behind-open-webui.md)). Ninth GPU added and driver moved to 580 that day ([evidence](../evidence/captures/2026-10-19-rig2-ninth-gpu-driver-580.md)) |
-| Rig 2 orchestrator (`:9000`, one model) | ✅ Running, ready (2026-10-29). Accepts the Open WebUI key (also used by the EC2 gateway) and a temporary operator key, not the student key |
-| Open WebUI → Rig 2 | ✅ Connected (2026-10-15): second OpenAI connection `http://100.75.127.192:9000/v1` with its own key ([evidence](../evidence/captures/2026-10-15-open-webui-rig2-connection.md)). The team saw all three models in the dropdown as a regular user on 2026-10-16 ([screenshot](../evidence/sprint4/2026-10-16-open-webui-model-picker.png)) |
+| Rig 2 orchestrator (`:9000`, one model) | ✅ Routes the Rig 2 model with a private integration credential. Its direct route rejects the revoked shared key. |
 | `ai2.opencodingsociety.com` | 🛑 Not pursued. A teammate's TLS cert and Nginx site exist on EC2 (answers `301` to itself). Left untouched |
 | **Open issue:** Worker A throughput | ⚠️ 8.7 tok/s, *slower* than the 12.5 tok/s baseline. NCCL deferred. See below. |
 
@@ -44,12 +46,11 @@ This is the one thing standing between "technically works" and "actually done." 
 - **NetBird SSH to EC2 works again** (2026-10-29, from a macOS client on NetBird 0.82.0; it failed on 2026-10-20 from 0.77.1). `scp` doesn't (`Received message too long`): copy files with `tar -cf - … | ssh … 'tar -xf - -C …'`.
 - **Mac minis: all 28 set up** (checked 2026-12-01 with [`health.py`](../infra/macmini/health.py): 27 of 28 OK, #27 has a reboot pending): #1–#28, each on its DHCP reservation (Wi-Fi `.50+N`, wired `.10+N`), with Wi-Fi as the main link and wired as backup (wired first on #25, the download cache), NetBird connected, Ray 2.60.0, and clocks synced over plain NTP. #11 and #26 are spares replacing dead originals; their Post-its were relabelled to match ([set up the Mac minis](./operations/set-up-mac-minis.md), [log](../evidence/pending-playbook.md)). Not set up: #0 (`mastermac`). Out of use: #29 and #30 (no power cables). **Known issue:** the `wl` Wi-Fi can get stuck (no rejoin, or associated but the router unreachable) until Wi-Fi is restarted (#7, #18, #4, #1 so far): `health.py --fix-wifi`; a watchdog is planned. Where they are: [hardware](./architecture/hardware.md#mac-minis).
 - **Both rigs' Ethernet links at 1 Gb/s.** Rig 1 was at 100 Mb/s on 2026-10-20 and was at 1 Gb/s on 2026-10-22, after six link drops that morning ([evidence](../evidence/captures/2026-10-22-rig1-gigabit-link.md)). Rig to rig, `iperf3` measures line rate, 934 Mb/s each way ([evidence](../evidence/captures/2026-10-22-rig-to-rig-iperf3.md)). **Internet is the bottleneck:** about 60–90 Mb/s each way, shared by both rigs, capped upstream of the router, most likely at the Mac mini's Wi-Fi link to the school network (2026-10-23, [evidence](../evidence/captures/2026-10-23-rig-internet-throughput.md), [network](./architecture/network.md#the-ocs-lan)).
-- **Other class groups share the rigs' LAN.** Their devices are on `192.168.8.0/24` (Flint 2 LAN ports 5 and 6, reported 2026-10-23). Both orchestrators bind `0.0.0.0:9000` with `ufw` inactive (2026-10-22), so those devices can likely reach them directly (inferred, not tested from another port). They still need a key, but Rig 1's orchestrator accepts the shared student key, which the gateway forwards as-is. So anyone with that key on the LAN can skip the EC2 wait line on Rig 1. Rig 2 takes only the Open WebUI and operator keys. Fix planned in [Sprint 5](./project/roadmap.md#sprint-5-plan) (audit S2). The second SSD the team reports in each rig isn't visible to the OS.
+- **Other class groups share the rigs' LAN.** The orchestrators bind on port 9000, and neighboring devices may be able to reach those ports. The rigs require private integration credentials. See [network](./architecture/network.md#the-ocs-lan).
 - **Both rigs take kernel updates automatically** (unattended upgrades). On 2026-10-19 Rig 2 rebooted into a new kernel that its prebuilt 550 driver didn't cover and served on CPU until the driver was moved to 580 with DKMS, the setup Rig 1 already had ([evidence](../evidence/captures/2026-10-19-rig2-ninth-gpu-driver-580.md)). After any rig reboot, check `nvidia-smi` and the worker log for `no usable GPU found`.
 - **Rig disk usage grew by ~4.3 GB.** That's `apt`'s package cache from the CUDA install (`/var/cache/apt/archives/`). It's safe to clear with `apt-get clean`. The rig had 139 GB free on 2026-10-20, so this isn't urgent.
 - **EC2 disk is about 61% used** (~19 GB free of 48 GB) after removing the unused Kasm 1.16.0.
 - **Ollama is stopped, not removed.** See [runbook: roll back](./operations/runbook.md#6-roll-back).
-- **Open WebUI** (2026-10-15) has two enabled OpenAI connections. `https://ai.opencodingsociety.com/v1` serves Rig 1's models through the EC2 gateway and wait line. `http://100.75.127.192:9000/v1` serves Rig 2's model straight from its orchestrator, **skipping the wait line**. Since 2026-10-29 the gateway connection offers `qwen3.6:35b-a3b` too; which one Open WebUI uses depends on connection order (not checked). Its Ollama connections are disabled. Open WebUI 0.11.3 keeps only the **first** connection that offers a given model ID, so two rigs serving the same model name would never load-balance there.
 - Rig port 9000 is reachable over NetBird from EC2 and `outbound-only` operator peers only (NetBird policies applied 2026-10-15, [evidence](../evidence/captures/2026-10-15-netbird-access-policies.md)). Operators can still skip the wait line.
 - **Installed package versions:** the rig orchestrator runs on Ubuntu's `python3-fastapi` 0.101.0, `python3-uvicorn` 0.27.1, and `python3-httpx` 0.26.0 (PyPI is unreachable from the rig). The EC2 gateway venv came from PyPI (FastAPI 0.141.1).
 - **Coding clients** completed a scratch edit through the public endpoint. See [Coding with OCS](./guides/coding-with-ocs.md) for setup and verification results.
@@ -58,10 +59,10 @@ This is the one thing standing between "technically works" and "actually done." 
 
 In rough priority order. The full list is in the [roadmap](./project/roadmap.md#planned-not-built).
 
-1. **Rotate the student key:** the current shared key is a guessable string, and it is in this public repo's git history (`docs/archive/cursor-handoff.md`, redacted from the current file on 2026-10-29). Rotating means changing `PUBLIC_API_KEYS` on EC2 and Rig 1's orchestrator, and telling students.
-1. **NCCL / Worker A throughput:** deferred.
-2. **Per-student API keys:** still one shared Bearer key. Needed so one laptop can't fill the wait line.
-3. **Housekeeping:** `apt-get clean` on the rig.
+1. **Issue student keys.** Operators can create individual keys using the [key operations guide](./operations/api-keys.md).
+2. **NCCL / Worker A throughput** remains deferred.
+3. **Backups.** Confirm encrypted EC2 storage before enabling the timer.
+4. **Housekeeping:** `apt-get clean` on the rig.
 
 ## Updating this page
 
