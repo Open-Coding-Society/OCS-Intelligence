@@ -217,3 +217,13 @@ Follows the 2026-11-13 entry below.
 - **The team expects both inference and training**, so: **one 48-port unmanaged gigabit switch**, every Mac mini on it (#0 and #25 included), plus one cable to the router. The router stays out of Mac-to-Mac traffic.
 - **Afterwards:** wired becomes the main link (metrics swapped fleet-wide), Wi-Fi the watchdog-protected backup, and Ray uses `.10+N`.
 - **Shopping:** to be shortlisted on Amazon through a Windows Claude Code session with `--chrome`, since Claude in Chrome isn't supported from WSL. The C: guard hook got a one-folder exception for `Downloads\claude-satellite` (user-approved, 2026-12-02). The satellite runs, but the Chrome extension wasn't connected yet.
+
+**2026-12-03: fire safety for the rigs and the Mac mini corner (team discussion).**
+- **Rig power, as the team describes it:** the GPU rigs' risers are fed from the power supplies' SATA cables through SATA-to-Molex adapters. Overcurrent protection on the PSUs is unknown, and the rigs plug straight into the wall. Forum reports name SATA-to-Molex riser power as the most common cause of rig fires; the fix is Molex or PCIe cables straight from the PSU. Not done; flagged once.
+- **Kit discussed (not yet bought):**
+  - Phone-alerting smoke alarms over the rigs and the Mac minis.
+  - A CO₂ (or clean-agent) extinguisher next to the equipment. Dry powder ruins electronics, so it's only a backup.
+  - A wall-mounted fire blanket (kept on the wall, not under equipment).
+  - Cement backer board (HardieBacker/Durock, ASTM E136 non-combustible) as the surface under everything. Not bare metal, which can short open rig boards.
+  - Optional: heat-triggered suppression units.
+- **Idea to build later: temperature alerts.** `health.py` already reads each Mac mini's CPU package temperature. Add the rigs' GPU temperatures (`nvidia-smi`), and alert (for example a NetBird-reachable notification, or a scheduled run that exits 1) when anything runs unusually hot.
