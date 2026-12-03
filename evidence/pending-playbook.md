@@ -236,3 +236,10 @@ Follows the 2026-11-13 entry below.
   - Cement backer board (HardieBacker/Durock, ASTM E136 non-combustible) as the surface under everything. Not bare metal, which can short open rig boards.
   - Optional: heat-triggered suppression units.
 - **Idea to build later: temperature alerts.** `health.py` already reads each Mac mini's CPU package temperature. Add the rigs' GPU temperatures (`nvidia-smi`), and alert (for example a NetBird-reachable notification, or a scheduled run that exits 1) when anything runs unusually hot.
+- **Purchase picks for decision 0016** (team, 2026-12-03):
+  - **Switch: NETGEAR GS348**, $249.99 new, 4.8★ from ~54.7k ratings, fanless. The managed GS348T had only used offers.
+  - **Cables: 30 Cable Matters Cat6** at about $2 each. The 5 ft five-colour 5-pack ($9.99) slightly undercut the team's 4 ft 10-pack deal ($21).
+  - **Research:**
+    - Shortlists came from a Windows Claude Code satellite with `--chrome`, browse-only: 4 runs, about $6.30 of usage.
+    - The cheapest qualifying options (Tenda TEG1050F, Cusnetx cables) were checked by web search. The Tenda is a real, current model with no long-term data; there was nothing at all on Cusnetx. The team chose established brands.
+  - **Fire safety:** the team chose cement board under the equipment, plus extinguisher and smoke alarms; no fire blanket. Purchases are the team's.

@@ -38,6 +38,15 @@ We chose **option 3**, because training needs all-to-all bandwidth, which only a
 - **Wired becomes each machine's main link,** with Wi-Fi as the backup (route metrics swapped, as #25 already has).
 - **Ray uses the wired addresses**, which are already reserved: `.10+N`.
 
+**Hardware picked** (team, 2026-12-03; prices on Amazon that day, new):
+- **Switch:** NETGEAR GS348, a fanless, metal, unmanaged 48-port gigabit switch at $249.99.
+  - The managed GS348T had no new offer, so it was out.
+  - TP-Link's TL-SG1048 ($219.99) was the alternative.
+  - Tenda's TEG1050F ($159.99) was passed over for its short track record.
+- **Cables:** 30 Cable Matters Cat6, snagless, bare copper (not CCA), at about $2 each: either the 5 ft five-colour 5-packs ($59.94 for 30) or the team's 4 ft 10-pack deal (~$63).
+  - The cheapest no-name packs were passed over: no independent information, an unknown seller, and the CCA risk.
+- **One cluster on one switch.** Splitting the 29 machines into two Ray clusters on the same non-blocking switch gives no speed gain and stops any job from using all 29. A group can be set aside inside one cluster with Ray resource labels.
+
 ## Consequences
 
 - **Good:** 940 Mb/s per machine to every other at once. Copying a model to every machine takes minutes, not hours. The Wi-Fi driver's faults no longer touch cluster traffic.
