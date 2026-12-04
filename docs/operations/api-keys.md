@@ -38,12 +38,21 @@ admin_api() {
 2. Reveal the key when it is created and give it to the student privately with the [API setup guide](../guides/using-the-api.md). Have them verify `/v1/models` from their own client.
 3. For a lost or compromised individual key, issue a replacement with a new alias such as `student-017-v2`. Block the previous individual key in LiteLLM to retain its reporting history. Confirm the new key works and that the blocked key is rejected. For a compromised key, block it as soon as the compromise is reported.
 
-To issue a key from the EC2 shell, use the function above in a private terminal. The response contains the new secret.
+To issue a key from a root Bash shell on EC2, replace the example alias and run the following in a private terminal. It requires `curl` and `jq` and prints the new student key.
 
 ```bash
-admin_api http://127.0.0.1:4000/key/generate \
-    -H 'Content-Type: application/json' \
-    --data '{"key_alias":"student-017"}'
+(
+    set -e -o pipefail
+    student_alias='student-017'
+    master=$(sed -n 's/^LITELLM_MASTER_KEY=//p' /etc/ocs-key-service/.env)
+    : "${master:?LiteLLM master key is missing}"
+
+    printf 'header = "Authorization: Bearer %s"\n' "$master" |
+        curl -fsS --config - http://127.0.0.1:4000/key/generate \
+            -H 'Content-Type: application/json' \
+            --data "$(jq -nc --arg alias "$student_alias" '{key_alias: $alias}')" |
+        jq -er '.key'
+)
 ```
 
 ## Read usage
