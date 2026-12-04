@@ -45,6 +45,21 @@ The gateway requires distinct, non-placeholder credentials on its enabled hops. 
 
 What the lane numbers mean in practice: [gateway capacity](../architecture/gateway.md#capacity-what-survive-concurrent-requests-actually-means).
 
+## Open WebUI sign-in check (EC2, `/etc/ocs-webui-auth/webui-auth.env`)
+
+Read by [`webui_auth/main.py`](../../webui_auth/main.py). Template: [`infra/ec2/webui-auth.env.template`](../../infra/ec2/webui-auth.env.template). Why it exists: [0017](../decisions/0017-open-webui-sign-in-with-ocs-accounts.md).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `OCS_FLASK_URL` | `https://flask.opencodingsociety.com` | Flask backend whose `GET /api/id` says who a cookie belongs to |
+| `OCS_JWT_COOKIE` | `jwt_python_flask` | Name of Flask's login cookie (Flask `JWT_TOKEN_NAME`) |
+| `OCS_EMAIL_DOMAIN` | `users.ai.opencodingsociety.com` | Open WebUI account address is `<uid>@` this domain. Changing it orphans every account |
+| `OCS_ADMIN_UIDS` | empty | Comma-separated OCS uids that become Open WebUI admins. Everyone else is `user` |
+| `OCS_ALLOW_LIMITED` | `false` | Let guest (Flask `limited`) accounts in |
+| `OCS_CACHE_SECONDS` | `60` | How long an answer is reused per token. Also the longest an OCS logout takes to reach Open WebUI |
+| `OCS_CACHE_MAX_ENTRIES` | `5000` | Cached tokens kept, oldest dropped first |
+| `OCS_TIMEOUT_SECONDS` | `5` | Timeout for the Flask call |
+
 ## Orchestrator (rig, `/etc/ocs-orchestrator/orchestrator.env`)
 
 Templates: [`infra/rig/orchestrator.env.template`](../../infra/rig/orchestrator.env.template) (Rig 1), [`infra/rig2/orchestrator.env.template`](../../infra/rig2/orchestrator.env.template) (Rig 2).

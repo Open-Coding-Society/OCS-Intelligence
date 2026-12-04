@@ -1,0 +1,22 @@
+[Unit]
+Description=OCS Intelligence Open WebUI sign-in check (Nginx auth_request, decision 0017)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/ocs-webui-auth/webui-auth.env
+WorkingDirectory=/opt/ocs-webui-auth
+# One worker: the answer cache lives in process memory.
+ExecStart=/opt/ocs-webui-auth/.venv/bin/python -m uvicorn webui_auth.main:app \
+  --host 127.0.0.1 --port 9101 --workers 1 --no-access-log
+Restart=on-failure
+RestartSec=3
+DynamicUser=true
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

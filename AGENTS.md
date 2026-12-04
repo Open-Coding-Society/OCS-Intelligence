@@ -23,6 +23,7 @@ OCS Intelligence is a student-built, OpenAI-compatible coding API at `https://ai
 |---|---|---|
 | `gateway/` | FastAPI admission gateway: auth, per-model wait line, proxy | EC2, `127.0.0.1:9100` |
 | `orchestrator/` | FastAPI router: model → worker, injects worker key | GPU rig, `:9000` |
+| `webui_auth/` | Open WebUI sign-in check: Nginx `auth_request` → Flask `/api/id` → trusted headers ([0017](./docs/decisions/0017-open-webui-sign-in-with-ocs-accounts.md)) | EC2, `127.0.0.1:9101` |
 | `infra/ec2/`, `infra/rig/`, `infra/rig2/` | systemd units, env templates, Nginx site | copied to each host by hand |
 | `infra/macmini/` | Mac mini autoinstall ISO builder ([guide](./docs/operations/flash-mac-minis.md)) | operator's laptop |
 | `infra/netbird/` | NetBird access policies (`acl.json`, `apply.py`) and the client container | the NetBird account, via its API |
