@@ -34,7 +34,7 @@ The EC2 loopback ports for LiteLLM and PostgreSQL come from the [key service dep
 | Rig | `0.0.0.0` | 9000 | `ocs-orchestrator` | EC2 and `outbound-only` peers over NetBird ([policies](../architecture/network.md#access-policies)), **and, by inference, anything on the OCS LAN**, other class groups included: `0.0.0.0` bind and `ufw` inactive on 2026-10-22 (not tested from another device). Uses a private allowlist |
 | Rig | `127.0.0.1` | 8081 | `ocs-llama-a` (Worker A, `qwen3.8:27b`, 4 GPUs) | Rig only |
 | Rig | `127.0.0.1` | 8082 | `ocs-llama-b` (Worker B, see [status](../status.md) for the live model) | Rig only |
-| Rig | — | 3000 | Open WebUI (Docker). Its OCS model connection uses `https://ai.opencodingsociety.com/v1` | EC2 and `outbound-only` peers over NetBird (Nginx `/` proxies to it) |
+| Rig | `0.0.0.0`, `[::]` | 3000 | Open WebUI (Docker). Its OCS model connection uses `https://ai.opencodingsociety.com/v1` | **EC2 only** (Nginx `/` proxies to it). Since 2026-12-04 `ocs-open-webui-firewall.service` drops new connections from any other IPv4 source (LAN and NetBird alike) and all IPv6 ([evidence](../../evidence/captures/2026-12-04-open-webui-port-3000-lockdown.md), [0017](../decisions/0017-open-webui-sign-in-with-ocs-accounts.md)). The rig itself can still reach it |
 | Rig 2 | `0.0.0.0` | 9000 | `ocs-orchestrator` (one model) | EC2, Rig 1, and `outbound-only` peers over NetBird ([policies](../architecture/network.md#access-policies)), **and anything on the OCS LAN** (same as Rig 1) |
 | Rig 2 | `127.0.0.1` | 8081 | `ocs-llama` (`qwen3.6:35b-a3b`, GPUs 1–8) | Rig 2 only |
 | Rig 2 | `127.0.0.1` | 8080 | `inferssd-systemd` Docker proxy (container `inferssd-server` binds `127.0.0.1:8080` inside bridge; GPU 0) | Inside `inferssd-systemd` only |
@@ -83,6 +83,7 @@ The EC2 loopback ports for LiteLLM and PostgreSQL come from the [key service dep
 | `/opt/ocs-orchestrator/` | Orchestrator code + `.venv` (`--system-site-packages`, Ubuntu packages) |
 | `/etc/ocs-orchestrator/orchestrator.env` | Orchestrator env, mode `0600` |
 | Docker container `open-webui` | Started by hand, no compose file. Equivalent `docker run`: [`infra/rig/open-webui.sh`](../../infra/rig/open-webui.sh) |
+| `/usr/local/sbin/ocs-open-webui-firewall.sh`, `ocs-open-webui-firewall.service` | Keeps Open WebUI's port 3000 EC2-only ([`infra/rig/`](../../infra/rig/open-webui-firewall.sh)) |
 | `/var/lib/docker/volumes/open-webui/_data/webui.db` | Open WebUI's database, including its connection settings (`config` table). Backup from before the Rig 2 connection: `webui.db.bak-20261015` next to it |
 | `/var/lib/ocs-orchestrator/` | Orchestrator state dir |
 
