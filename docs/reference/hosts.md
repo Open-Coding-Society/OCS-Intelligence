@@ -97,7 +97,7 @@ Same layout as Rig 1 for CUDA (`/usr/local/cuda-12.6/`), llama.cpp (`/opt/llama.
 | `/home/ocs/OCS-Intelligence/` | A clone of this repo, owned by user `ocs` |
 | `/srv/ocs-intelligence/models/qwen3.6-35b-a3b-ud-q4_k_xl.gguf` | The served model: a plain file from Hugging Face (`unsloth/Qwen3.6-35B-A3B-GGUF`, 22,360,456,160 B, SHA-256 `707a55a8…4f450`), not an Ollama blob |
 | `/root/ocs-deploy/` | The orchestrator bundle copied in on 2026-10-15, the temporary `PUBLIC_API_KEYS` value, `worker.env.bak-qwen3.8` (the env from before the model switch), and `pull-moe.sh`, the model download script (repo copy: [`infra/rig2/pull-moe.sh`](../../infra/rig2/pull-moe.sh)) |
-| Docker container `inferssd-systemd` | Runs `inferssd 0.1.5` on GPU 0 (GTX 1080 Ti) via `/root/start.sh` (repo copies: [`infra/rig2/inferssd-systemd.sh`](../../infra/rig2/inferssd-systemd.sh), [`infra/rig2/inferssd-start.sh`](../../infra/rig2/inferssd-start.sh)); data volume `inferssd-data` (`/var/lib/docker/volumes/inferssd-data/_data`) mounted at `/root/.local/share/inferssd` |
+| Docker container `inferssd-systemd` | `/root/start.sh` launches InferSSD on GPU 0 (GTX 1080 Ti). See [status](../status.md#components) for the running version and [the launch script](../../infra/rig2/inferssd-start.sh) for its flags. The `inferssd-data` volume (`/var/lib/docker/volumes/inferssd-data/_data`) is mounted at `/root/.local/share/inferssd`. |
 
 ### Model files
 

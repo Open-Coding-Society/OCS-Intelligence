@@ -24,6 +24,13 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 - `ocs-llama.service` (`qwen3.6:35b-a3b`, `--ctx-size 524288`, port `8081`) and `ocs-orchestrator.service` (`:9000`) remain active, with `worker.env` pinned to **GPUs 1–8** (8 × GTX 1070) instead of all 9.
 - Open items: `inferssd-server` binds `127.0.0.1:8080` inside the container's bridge network (so host `127.0.0.1:8080` port forwarding returns empty), and `/dev/sda2` is at 90% (24 GiB free).
 
+#### 2026-12-04. Rig 2 InferSSD coding tuning
+
+- Tested the same `Qwen3.8-Flash-Next-IQ4_XS` checkpoint on the GTX 1080 Ti using native InferSSD `261203.454`. The [saved launcher](../infra/rig2/inferssd-start.sh) configures 12,288 context, `q8_0` for keys and values, Flash Attention, and 1 GiB of host headroom. Verified the context in `/slots`, the KV formats in `server.log`, and a valid chat completion on container loopback.
+- Ran one fresh Python function prompt and one Python refactor per configuration at temperature zero with reasoning and prompt reuse disabled. Prefetch depth 64 completed them in 89.46 s and 109.10 s. Depth 16 completed them in 86.39 s and 110.41 s. Both configurations returned the expected Python ASTs. Kept depth 64 because the difference across the pair was below 1%.
+- Tested `ngram-simple` at depth 64. The fresh function passed in 76.38 s with zero drafts reported. The refactor was incomplete at its 170 s deadline after taking 109.10 s without drafting. Kept plain decoding.
+- Primed the cache with a 401-token coding turn, kept the original messages and answer, and appended a short follow-up. With `cache_prompt` enabled, 403 of 431 prompt tokens were reused and first-token latency was 24.85 s. With `cache_prompt` disabled for the same follow-up, first-token latency was 95.84 s. Both returned the expected answer. Results are from one run per case.
+
 ### Gateway and API
 
 #### 2026-12-02. Student keys and usage on EC2
