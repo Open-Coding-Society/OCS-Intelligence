@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-12-01
+last_verified: 2026-12-03
 ---
 
 # Coding with OCS
@@ -16,7 +16,9 @@ Use OCS Bonsai to explain code, make edits, and help with tests. Get the **stude
 
 If you connected your key and the models are missing from the picker, open Settings, search for `@id:chat.agentHost.byokModels.enabled`, and enable the setting. Use **Chat: Manage Language Models** to check whether the OCS models are visible in the picker.
 
-Run **OCS Intelligence: Connect** again to replace the key or **OCS Intelligence: Remove API Key** to disconnect. If an organization manages your VS Code, it may control whether you can add model providers. In a VS Code Remote window using WSL, SSH, or Dev Containers, use the terminal launcher inside that environment. [VS Code model providers](https://code.visualstudio.com/docs/agent-customization/model-providers)
+Run **OCS Intelligence: Connect** again to replace the key or **OCS Intelligence: Remove API Key** to disconnect. If an organization manages your VS Code, it may control whether you can add model providers. [VS Code model providers](https://code.visualstudio.com/docs/agent-customization/model-providers)
+
+In WSL, SSH, or Dev Containers, install version 0.2.1 or newer inside the remote workspace so the extension runs where Copilot resolves its models. To use a locally built package, run **Extensions: Install from VSIX…** from the remote VS Code window. The terminal launcher also works inside the remote environment. [VS Code extension hosts](https://code.visualstudio.com/api/advanced-topics/extension-host)
 
 ## Terminal
 
