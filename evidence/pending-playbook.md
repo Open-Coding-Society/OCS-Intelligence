@@ -32,6 +32,20 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 - The local Nginx, LiteLLM, PostgreSQL, and synthetic rig stack verified usage for two new keys and two legacy values across the three model routes. Fixture responses reported 17 input and 5 output tokens per completed request. The privacy check found no fixture prompts, replies, or client-supplied IDs in the final configuration's usage rows.
 - Verified queue keepalives, 429 with `Retry-After: 15`, and slot release on disconnect. The PostgreSQL restore retained the legacy keys and the blocked test key's status. EC2 and rig cutover remain pending.
 
+### Networking and access
+
+#### 2026-12-04: Open WebUI sign-in through OCS accounts, design notes (nothing deployed)
+
+- **Asked:** can people sign in to Open WebUI with their OCS (pages/Flask/Spring) login instead of a separate Open WebUI account? API keys were turned on in Open WebUI's admin panel the same day (reported).
+- **Found in the code** (`Open-Coding-Society/flask`, `spring`, `pages` at their default branches on 2026-12-04):
+  - In production, Flask sets `jwt_python_flask` and Spring sets `jwt_java_spring` with `Domain=.opencodingsociety.com`, `Secure` and `SameSite=None`. Browsers already send both cookies to `ai.opencodingsociety.com`.
+  - Flask `GET /api/id` returns the signed-in user (`uid`, `name`, `email`, `role`, `limited`) and checks the token's `token_version`. Flask sign-in is required for every account, while Spring is optional and guests have no Spring account, so Flask is the one to verify against.
+  - Flask's `_email` is not unique and can be `"?"`. Open WebUI accounts should be keyed on `uid`, not email.
+  - The `pages` login page honours `?returnTo=`, but `safeReturnPath` only allows the same origin. Sending people back to `ai.` needs one small change in the `pages_intelligence` fork: allow the exact origin `https://ai.opencodingsociety.com`.
+- **Proposed design:** EC2 Nginx `auth_request` calls a small verifier on EC2. The verifier forwards the cookie to Flask `/api/id` and returns the uid and role as headers. Nginx then sets Open WebUI's trusted-header variables (`WEBUI_AUTH_TRUSTED_EMAIL_HEADER`, plus the name and groups headers) and always overwrites them. Requests carrying `Authorization: Bearer` (Open WebUI API keys) skip the check, and the header is set empty. No Flask or Spring fork is needed.
+- **Blocker found:** trusted-header auth is only safe if nothing but EC2 Nginx can reach Open WebUI. Today `infra/rig/open-webui.sh` publishes `-p 3000:8080` on every interface (including the rig's LAN address). The NetBird `outbound-only-to-infra` policy allows all ports, and `rigs-to-rigs` is still in place. Any of those paths could forge the header. The port has to be locked to EC2 before the variable goes on.
+- **Open items:** a `proposed` decision record if the team picks this. Check whether an Open WebUI session ends when the OCS session does (logout, password change). Decide whether guest (`limited`) accounts get in. Move the container under compose (roadmap: "Open WebUI under management").
+
 ### Docs and process
 
 #### 2026-12-01: Capstone pages on `pages` brought up to date, with flow visuals
