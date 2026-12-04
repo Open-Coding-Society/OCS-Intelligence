@@ -1,6 +1,6 @@
 ---
 status: draft
-last_verified: 2026-12-02
+last_verified: 2026-12-03
 ---
 
 # Student API keys and usage
@@ -9,14 +9,16 @@ All public API callers use a LiteLLM virtual key. See [deployment status](../sta
 
 ## Operator access
 
-Open a tunnel from an authorized NetBird peer. Run the first command for a native client or the second for the repo's host-network Docker client.
+Open the [LiteLLM sign-in page](https://ai2.opencodingsociety.com/ui/login/). Sign in as `admin` with the value of `LITELLM_MASTER_KEY` in the root-only `/etc/ocs-key-service/.env` on EC2. Keep the master key private. The dashboard's management requests require LiteLLM admin credentials. [LiteLLM sign-in](https://docs.litellm.ai/docs/proxy/ui)
+
+For fallback access, open a tunnel from an authorized NetBird peer. Run the first command for a native client or the second for the repo's host-network Docker client.
 
 ```bash
 netbird ssh --no-browser -L 127.0.0.1:14000:127.0.0.1:4000 root@ip-172-31-42-43.netbird.cloud
 docker exec -it netbird-client netbird ssh --no-browser -L 127.0.0.1:14000:127.0.0.1:4000 root@ip-172-31-42-43.netbird.cloud
 ```
 
-Approve the NetBird sign-in, keep the terminal open, and visit [the dashboard on localhost](http://127.0.0.1:14000/ui). Sign in as `admin` with the master key from the protected EC2 configuration. The EC2 NetBird SSH server must have local port forwarding enabled. Operators can also call the management API from the EC2 shell at `http://127.0.0.1:4000`. [NetBird SSH forwarding](https://docs.netbird.io/manage/peers/ssh) · [LiteLLM key management](https://docs.litellm.ai/docs/proxy/virtual_keys)
+Approve the NetBird sign-in, keep the terminal open, and visit [the dashboard on localhost](http://127.0.0.1:14000/ui). The EC2 NetBird SSH server must have local port forwarding enabled. Operators can also call the management API from the EC2 shell at `http://127.0.0.1:4000`. [NetBird SSH forwarding](https://docs.netbird.io/manage/peers/ssh) · [LiteLLM key management](https://docs.litellm.ai/docs/proxy/virtual_keys)
 
 For shell use, this Bash function passes the master key to curl through standard input.
 

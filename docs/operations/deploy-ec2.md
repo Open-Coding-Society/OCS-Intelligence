@@ -1,6 +1,6 @@
 ---
 status: draft
-last_verified: 2026-12-02
+last_verified: 2026-12-03
 ---
 
 # Deploy the EC2 API stack
@@ -73,6 +73,12 @@ nginx -t && systemctl reload nginx
 ```
 
 Configure Open WebUI to use its dedicated key with the public API for all OCS models. Remove the shared student credential from Rig 1's orchestrator allowlist and restart the service. Preserve unrelated authenticated service integrations. Run the [API smoke check](./runbook.md#3-confirm-health) and verify the revoked shared key fails on both public API routes. Record redacted results in [evidence](../../evidence/evidence.md).
+
+## Install the admin site
+
+Install [the admin Nginx site](../../infra/ec2/ai2-nginx.conf) as `/etc/nginx/sites-available/ai2` and enable it in `sites-enabled`. The hostname needs a valid Certbot TLS certificate. Run `nginx -t && systemctl reload nginx`.
+
+Check that the [sign-in page and static assets](./api-keys.md#operator-access) load over HTTPS. Submit the form with an incorrect password and check that its `POST /v2/login` request returns a JSON error. Then sign in and confirm the keys and usage views load. Call the key list and usage endpoints without a key and with a student key to verify both are rejected. The admin site makes a read-only authorization check against LiteLLM's key list before forwarding management requests. Recheck the sign-in and authorization behavior after LiteLLM upgrades.
 
 ## Roll back
 

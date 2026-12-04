@@ -19,7 +19,7 @@ The single place for machine names, addresses, ports, on-disk paths, and service
 | Mac mini 27 | `100.75.182.79` | `192.168.8.77` Wi-Fi, `192.168.8.37` wired (DHCP reservations) | `ocs-intelligence-macmini-27` | Set up by the FIX stick ([setup](../operations/set-up-mac-minis.md)) | Ubuntu 26.04.1, `Macmini7,1` |
 | Mac mini 26 (doesn't boot since 2026-11-18) | `100.75.176.246` | `192.168.8.76` Wi-Fi, `192.168.8.36` wired (DHCP reservations) | `ocs-intelligence-macmini-26` | Set up by the FIX stick 2026-11-17; no video, no network: hardware | `Macmini7,1` |
 
-Public name: `ai.opencodingsociety.com`, which resolves to EC2. (`ai2.opencodingsociety.com` also resolves to EC2 and has a cert there, but isn't used: [status](../status.md).) SSH to either host goes through NetBird ([how](../guides/netbird-access.md)). LAN IPs are DHCP leases from the Flint 2 on the OCS LAN, seen on both rigs' `enp0s31f6` on 2026-10-22 and 2026-10-23 ([network](../architecture/network.md#the-ocs-lan)); the routing playbook says they're reserved on the router.
+The public API at `ai.opencodingsociety.com` and the [LiteLLM admin site](../operations/api-keys.md#operator-access) both resolve to EC2. SSH to either host goes through NetBird ([how](../guides/netbird-access.md)). LAN IPs are DHCP leases from the Flint 2 on the OCS LAN, seen on both rigs' `enp0s31f6` on 2026-10-22 and 2026-10-23 ([network](../architecture/network.md#the-ocs-lan)); the routing playbook says they're reserved on the router.
 
 ## Ports
 
@@ -64,7 +64,7 @@ The EC2 loopback ports for LiteLLM and PostgreSQL come from the [key service dep
 | `/var/lib/ocs-gateway/` | Gateway state dir |
 | `/etc/nginx/sites-available/llm-relay` | Live Nginx site (repo copy: [`infra/ec2/llm-relay-nginx.conf`](../../infra/ec2/llm-relay-nginx.conf)) |
 | `/etc/nginx/sites-available/llm-relay.bak.20260918T044602Z` | Nginx backup from before the gateway went live |
-| `/etc/nginx/sites-available/ai2` | Unused `ai2` site ([status](../status.md)); repo copy: [`infra/ec2/ai2-nginx.conf`](../../infra/ec2/ai2-nginx.conf) |
+| `/etc/nginx/sites-available/ai2` | LiteLLM admin site. [Repo configuration](../../infra/ec2/ai2-nginx.conf) |
 | `/etc/nginx/conf.d/websocket-upgrade.conf` | The `$connection_upgrade` map `llm-relay` uses; repo copy: [`infra/ec2/nginx-websocket-upgrade.conf`](../../infra/ec2/nginx-websocket-upgrade.conf) |
 | `/etc/letsencrypt/live/ai.opencodingsociety.com/` | TLS certificate (Certbot) |
 
