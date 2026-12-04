@@ -1,0 +1,47 @@
+---
+status: proposed
+date: 2026-12-04
+deciders: Yash Parikh (chose this option on 2026-12-04; team review pending)
+last_verified: 2026-12-04
+---
+
+# 0018. Students get their LiteLLM API key from their OCS account; Open WebUI moves to EC2 and stops issuing keys
+
+## Context
+
+Since [0015](./0015-student-keys-on-ec2.md), LiteLLM on EC2 issues individual student keys and records usage. An operator makes each key by hand ([key operations](../operations/api-keys.md)). The team wants keys made automatically and shown to students on their `pages` profile. The plan had been to use Open WebUI's own API keys for this and shut LiteLLM down. Open WebUI's API keys were turned on in its admin panel on 2026-12-04 (reported).
+
+[0017](./0017-open-webui-sign-in-with-ocs-accounts.md) already checks OCS sign-in on EC2, through the `jwt_python_flask` cookie and Flask `/api/id`.
+
+What each option can do, checked on 2026-12-04:
+
+- **Open WebUI 0.11.3** (`open-webui/open-webui` source): the only way to create a key is `POST /api/v1/auths/api_key`, and it makes a key for the signed-in user. No route lets an admin or a service make a key for someone else. API calls aren't rate-limited per user. API requests go through Open WebUI's chat pipeline before they reach the model.
+- **LiteLLM v1.112.0** (as deployed; [docs](https://docs.litellm.ai/docs/proxy/users)): `POST /key/generate` takes a `user_id`, per-key `rpm_limit`, `tpm_limit` and `max_parallel_requests`, and a list of `models`. Spend and usage are tracked per key and per user. With Open WebUI's `ENABLE_FORWARD_USER_INFO_HEADERS`, LiteLLM can credit Open WebUI chats to each Open WebUI user ([docs](https://docs.litellm.ai/docs/tutorials/openweb_ui)). Keys are stored hashed, so a key can only be shown when it's made.
+
+## Options considered
+
+1. **LiteLLM keys linked to OCS accounts.** A service on EC2 checks OCS sign-in, then creates or replaces the student's LiteLLM key. The `pages` profile shows it.
+2. **Open WebUI keys replace LiteLLM.** One fewer service. But a service can't make keys for students, there are no per-student limits or API usage numbers, and coding-agent traffic would go through Open WebUI's pipeline (tool calls untested).
+
+## Decision
+
+We chose **option 1**. LiteLLM already does what's needed: a service can make keys for students, with per-student limits and usage, and plain OpenAI-compatible pass-through. Option 2 would mean rebuilding those or doing without them.
+
+The plan:
+
+- **Key endpoint.** The 0017 sign-in check service (`webui_auth/`) gets `GET` and `POST /account/key` on `ai.opencodingsociety.com`. It checks the OCS cookie with Flask, as for Open WebUI. Then it uses LiteLLM's admin key, which stays on EC2, for two things. `GET` reports whether the student has a key. `POST` makes one, or replaces it and revokes the old key. Keys get `user_id` = OCS uid plus the per-student limits. CORS allows `https://pages.opencodingsociety.com` with credentials.
+- **`pages` profile card** (in the `pages_intelligence` fork). It has a create/regenerate button, shows the new key once with a copy button, and shows the base URL and models.
+- **Open WebUI moves to EC2** under compose, with OCS sign-in (0017). Its model connection goes to LiteLLM on the same host. `ENABLE_FORWARD_USER_INFO_HEADERS` is turned on, so chats are counted per user. Its own API keys are turned off again, leaving one key system with one set of limits.
+- **Keys already handed out by operators** keep working.
+
+## Consequences
+
+- Good: one account (OCS) for both the chat site and the API, and no operator step to get a key. Per-student limits and usage work for both.
+- Good: on EC2, Open WebUI listens on `127.0.0.1` next to Nginx, so the trusted headers from 0017 can't be reached from the LAN or NetBird. After the move, the Rig 1 port 3000 firewall ([capture](../../evidence/captures/2026-12-04-open-webui-port-3000-lockdown.md)) and the `gateway-to-rigs` port 3000 rule are no longer needed.
+- Bad / accepted trade-off: LiteLLM and its PostgreSQL stay, and so do their backups and upgrades. A lost key can't be shown again; the student makes a new one.
+- Bad: EC2 is an m5.large (2 vCPU, 8 GB) that already runs Nginx, LiteLLM, PostgreSQL and the gateway. Open WebUI's document (RAG) embedding runs on the CPU. Check the memory headroom before the move. If it's tight, turn RAG down or move to a larger instance.
+- Follow-up work: per-student limit values; the key endpoint and its tests; the profile card; Open WebUI on EC2 (compose, copy the volume, cut Nginx over); the student docs ([api-keys](../operations/api-keys.md)).
+
+## Differs from the blueprint?
+
+No. It builds on 0015 (§3 quotas were deferred there; this adds the means to set them).

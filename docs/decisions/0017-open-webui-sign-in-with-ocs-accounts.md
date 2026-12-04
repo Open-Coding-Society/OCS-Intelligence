@@ -7,6 +7,8 @@ last_verified: 2026-12-04
 
 # 0017. Open WebUI signs people in with their OCS account (Nginx check + trusted headers)
 
+> **Update 2026-12-04:** [0018](./0018-ocs-linked-litellm-keys.md) moves Open WebUI to EC2 (bound to `127.0.0.1`, so the Rig 1 port 3000 firewall is no longer the safeguard) and turns its own API keys off. The `sk-` API-key bypass below then only matters until that happens.
+
 ## Context
 
 Open WebUI at `ai.opencodingsociety.com` has its own accounts, separate from the OCS accounts students already use on `pages.opencodingsociety.com`. The team asked whether it can use OCS sign-in instead.
