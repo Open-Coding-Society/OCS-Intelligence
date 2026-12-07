@@ -3,14 +3,15 @@
 #
 # Host networking so it can reach LiteLLM on 127.0.0.1:4000. HOST=127.0.0.1 keeps it on loopback:
 # only EC2 Nginx reaches it, which is what makes the trusted X-OCS-* headers safe.
-# The slim image has no local embedding or speech models (EC2 is an m5.large with ~13 GB disk free).
+# Full image (2026-12-07): local embedding model for document upload (RAG) and Whisper for voice input.
+# The slim image (v0.11.4-slim, used first) leaves those out; it needs far less disk.
 services:
   open-webui:
-    image: ghcr.io/open-webui/open-webui:v0.11.4-slim
+    image: ghcr.io/open-webui/open-webui:v0.11.4
     container_name: open-webui
     network_mode: host
     restart: unless-stopped
-    mem_limit: 2g
+    mem_limit: 3g
     env_file: /etc/ocs-open-webui/open-webui.env
     environment:
       HOST: 127.0.0.1
