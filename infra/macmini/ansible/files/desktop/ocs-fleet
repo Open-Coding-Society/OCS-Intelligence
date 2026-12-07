@@ -12,7 +12,8 @@ secrets, nothing installed on the nodes. Stdlib only.
 
 Settings (env): OCS_FLEET_NODES (default 0-30), OCS_FLEET_OUT (out of use, default 29,30),
 OCS_LAN_PREFIX (default 192.168.8), OCS_RAY_DASHBOARD (default http://127.0.0.1:8265),
-OCS_FLEET_INTERVAL (seconds, default 5).
+OCS_FLEET_INTERVAL (seconds, default 5). Ray's auth token: RAY_AUTH_TOKEN, RAY_AUTH_TOKEN_PATH
+or ~/.ray/auth_token, the same places Ray itself looks.
 Managed by Ansible (infra/macmini/ansible/tasks/desktop_look.yml).
 """
 import json
@@ -66,10 +67,27 @@ def ping(ip: str) -> float | None:
     return float(m.group(1)) if r.returncode == 0 and m else None
 
 
+def ray_token() -> str | None:
+    """Ray's auth token (Ray 2.60 has token auth on): RAY_AUTH_TOKEN, else the file in
+    RAY_AUTH_TOKEN_PATH, else ~/.ray/auth_token. None if there isn't one."""
+    if os.environ.get("RAY_AUTH_TOKEN"):
+        return os.environ["RAY_AUTH_TOKEN"].strip()
+    path = os.environ.get("RAY_AUTH_TOKEN_PATH") or os.path.expanduser("~/.ray/auth_token")
+    try:
+        with open(path) as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
+
+
 def ray_nodes() -> set[str] | None:
     """IPs of alive Ray nodes, or None if no Ray dashboard answers here."""
+    req = urllib.request.Request(f"{RAY}/api/v0/nodes?limit=500")
+    token = ray_token()
+    if token:
+        req.add_header("Authorization", f"Bearer {token}")
     try:
-        with urllib.request.urlopen(f"{RAY}/api/v0/nodes?limit=500", timeout=1.5) as r:
+        with urllib.request.urlopen(req, timeout=1.5) as r:
             data = json.load(r)
     except Exception:
         return None

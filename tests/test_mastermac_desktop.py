@@ -143,3 +143,16 @@ def test_one_missed_probe_is_not_down():
     again["nodes"]["12"]["wifi"] = None           # #12 misses twice: now down
     again = wallpaper.smooth(cur, again)
     assert again["nodes"]["12"]["wifi"] is None and again["misses"]["12"] == 2
+
+
+def test_ray_token_lookup(tmp_path, monkeypatch):
+    monkeypatch.delenv("RAY_AUTH_TOKEN", raising=False)
+    tok = tmp_path / "auth_token"
+    tok.write_text("abc123\n")
+    monkeypatch.setenv("RAY_AUTH_TOKEN_PATH", str(tok))
+    assert fleet.ray_token() == "abc123"
+    monkeypatch.setenv("RAY_AUTH_TOKEN", "fromenv")
+    assert fleet.ray_token() == "fromenv"
+    monkeypatch.delenv("RAY_AUTH_TOKEN")
+    monkeypatch.setenv("RAY_AUTH_TOKEN_PATH", str(tmp_path / "missing"))
+    assert fleet.ray_token() is None

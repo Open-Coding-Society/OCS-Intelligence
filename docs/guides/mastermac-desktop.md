@@ -61,7 +61,7 @@ Closing the window leaves the session running. Reopen it with **Super+Shift+Ente
 | `z <part of a path>` | Jump to a folder you've been to (zoxide) |
 | Ctrl+R, Ctrl+T | Fuzzy history search, fuzzy file picker (fzf) |
 
-The **Ray Dashboard** in the dock opens `http://127.0.0.1:8265`. It answers only while a Ray head runs on #0.
+The **Ray Dashboard** in the dock opens `http://127.0.0.1:8265`. It answers only while a Ray head runs on #0. Ray 2.60 has token auth on: the browser asks for the token, which is in `~/.ray/auth_token` (`ocs-fleet` reads it from there by itself). Checked on 2026-12-07 with a throwaway head: `ocs-fleet` showed `ray 1 nodes` and #0 in Ray.
 
 ## The look, and where it lives
 
