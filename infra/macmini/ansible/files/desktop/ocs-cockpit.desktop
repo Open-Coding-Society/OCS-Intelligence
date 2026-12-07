@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=OCS Cockpit
+GenericName=Cluster view
+Comment=Mac mini fleet, Ray and this machine at a glance (tmux: ocs-fleet + btop)
+Exec=ghostty --title="OCS Cockpit" --maximize=true -e ocs-cockpit
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Monitor;
+Keywords=cluster;fleet;ray;mac;

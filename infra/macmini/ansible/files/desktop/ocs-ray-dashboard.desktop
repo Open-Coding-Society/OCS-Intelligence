@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ray Dashboard
+Comment=The Ray cluster dashboard on this head node (port 8265)
+Exec=firefox --new-window http://127.0.0.1:8265
+Icon=network-workgroup
+Terminal=false
+Categories=System;Monitor;Network;
+Keywords=ray;cluster;dashboard;

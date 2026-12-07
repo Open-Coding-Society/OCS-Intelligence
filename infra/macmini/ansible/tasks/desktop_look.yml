@@ -1,0 +1,143 @@
+# The mastermac's (#0) desktop look and its cluster-head tools ("the rice"). Runs on the
+# desktop host only (site.yml, tag desktop). Everything it puts on #0 lives in
+# files/desktop/; edit there and rerun, don't hand-edit #0:
+#   uv run --group ansible ansible-playbook site.yml --limit ocs-intelligence-macmini-0 --tags desktop
+# GNOME stays (Ubuntu 26.04, GNOME 50, Wayland): no GTK theme hacks, just Yaru dark + GNOME's
+# orange accent, Catppuccin Mocha in the terminal tools, a few pinned shell extensions.
+# New extensions load at the next login (Wayland can't restart the shell in place).
+# Guide: docs/operations/set-up-mac-minis.md#the-mastermac-0
+
+- name: Desktop packages (terminal, prompt, fonts, cursor, CLI tools)
+  ansible.builtin.apt:
+    lock_timeout: 1800
+    name: "{{ ocs_desktop_packages }}"
+    state: present
+
+# --- Shell extensions, pinned to an extensions.gnome.org version_tag (host_vars) ---------
+- name: GNOME Shell version
+  ansible.builtin.command: gnome-shell --version
+  register: gnome_shell_version
+  changed_when: false
+
+- name: Extension download folder
+  ansible.builtin.file: {path: /var/cache/ocs-extensions, state: directory, mode: "0755"}
+
+- name: Download the pinned extensions
+  ansible.builtin.get_url:
+    url: "https://extensions.gnome.org/download-extension/{{ item.uuid }}.shell-extension.zip?version_tag={{ item.tag }}"
+    dest: "/var/cache/ocs-extensions/{{ item.uuid }}-{{ item.tag }}.zip"
+    mode: "0644"
+  loop: "{{ ocs_desktop_extensions }}"
+  loop_control: {label: "{{ item.uuid }}"}
+
+- name: Which version each installed extension is
+  ansible.builtin.slurp: {src: "/usr/share/gnome-shell/extensions/{{ item.uuid }}/.ocs-version-tag"}
+  register: ext_installed
+  failed_when: false
+  loop: "{{ ocs_desktop_extensions }}"
+  loop_control: {label: "{{ item.uuid }}"}
+
+- name: Install (or replace) extensions system-wide, with their settings schemas compiled
+  ansible.builtin.shell: |
+    set -eu
+    d=/usr/share/gnome-shell/extensions/{{ item.item.uuid }}
+    rm -rf "$d.new" && mkdir -p "$d.new"
+    unzip -q /var/cache/ocs-extensions/{{ item.item.uuid }}-{{ item.item.tag }}.zip -d "$d.new"
+    # Refuse an extension that doesn't declare this GNOME Shell's major version.
+    python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); sys.exit(0 if sys.argv[2] in m["shell-version"] else "not for GNOME "+sys.argv[2]+": "+str(m["shell-version"]))' \
+      "$d.new/metadata.json" "{{ gnome_shell_version.stdout.split()[2].split('.')[0] }}"
+    [ -d "$d.new/schemas" ] && glib-compile-schemas "$d.new/schemas"
+    echo {{ item.item.tag }} > "$d.new/.ocs-version-tag"
+    chmod -R u=rwX,go=rX "$d.new"
+    rm -rf "$d" && mv "$d.new" "$d"
+  loop: "{{ ext_installed.results }}"
+  loop_control: {label: "{{ item.item.uuid }}"}
+  when: (item.content | default('') | b64decode | trim) != (item.item.tag | string)
+
+# --- System files: wallpaper, commands, app launchers ------------------------------------
+- name: Folders for the wallpaper and the app launchers
+  ansible.builtin.file: {path: "{{ item }}", state: directory, mode: "0755"}
+  loop: [/usr/share/backgrounds/ocs, /usr/local/share/applications]
+
+- name: Wallpaper (drawn by scripts/visuals/mastermac_wallpaper.py)
+  ansible.builtin.copy:
+    src: desktop/ocs-cluster-wallpaper.svg
+    dest: /usr/share/backgrounds/ocs/ocs-cluster-wallpaper.svg
+    mode: "0644"
+
+- name: Cluster commands (ocs-fleet, ocs-cockpit)
+  ansible.builtin.copy: {src: "desktop/{{ item }}", dest: "/usr/local/bin/{{ item }}", mode: "0755"}
+  loop: [ocs-fleet, ocs-cockpit]
+
+- name: App launchers (OCS Cockpit, Ray Dashboard)
+  ansible.builtin.copy: {src: "desktop/{{ item }}", dest: "/usr/local/share/applications/{{ item }}", mode: "0644"}
+  loop: [ocs-cockpit.desktop, ocs-ray-dashboard.desktop]
+
+# --- User ocs's config ----------------------------------------------------------------------
+- name: Config folders
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.file: {path: "~/.config/{{ item }}", state: directory, mode: "0755"}
+  loop: [ghostty, fastfetch, tmux, btop, btop/themes, autostart]
+
+- name: Config files (Ghostty, starship, fastfetch, tmux, btop theme, shell)
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.copy: {src: "desktop/{{ item.src }}", dest: "~/.config/{{ item.dest }}", mode: "0644"}
+  loop:
+    - {src: ghostty.conf, dest: ghostty/config}
+    - {src: starship.toml, dest: starship.toml}
+    - {src: fastfetch.jsonc, dest: fastfetch/config.jsonc}
+    - {src: fastfetch-logo.txt, dest: fastfetch/ocs-logo.txt}
+    - {src: tmux.conf, dest: tmux/tmux.conf}
+    - {src: btop-catppuccin_mocha.theme, dest: btop/themes/catppuccin_mocha.theme}
+    - {src: bashrc, dest: ocs-bashrc}
+  loop_control: {label: "{{ item.dest }}"}
+
+- name: ~/.bashrc sources the managed shell file
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.lineinfile:
+    path: ~/.bashrc
+    line: "[ -f ~/.config/ocs-bashrc ] && . ~/.config/ocs-bashrc   # mastermac look (Ansible)"
+
+- name: btop config exists (btop rewrites it on exit, so only two keys are managed)
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.copy: {dest: ~/.config/btop/btop.conf, content: "", force: false, mode: "0644"}
+
+- name: btop uses the Catppuccin theme and the terminal's background
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.lineinfile:
+    path: ~/.config/btop/btop.conf
+    regexp: "^{{ item.key }} ="
+    line: "{{ item.key }} = {{ item.value }}"
+  loop:
+    - {key: color_theme, value: '"catppuccin_mocha"'}
+    - {key: theme_background, value: "false"}
+  loop_control: {label: "{{ item.key }}"}
+
+- name: Ghostty is the default terminal (xdg-terminal-exec, used by GNOME)
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.copy:
+    dest: ~/.config/GNOME-xdg-terminals.list
+    content: |
+      com.mitchellh.ghostty.desktop
+    mode: "0644"
+
+- name: The cockpit opens at login, so the room monitor shows the cluster
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.copy: {src: desktop/ocs-cockpit.desktop, dest: ~/.config/autostart/ocs-cockpit.desktop, mode: "0644"}
+
+# --- GNOME settings: loaded into the user's dconf (not locked) ------------------------------
+- name: Look settings file
+  ansible.builtin.copy: {src: desktop/look.dconf, dest: /usr/local/share/ocs-look.dconf, mode: "0644"}
+
+- name: Load the look settings (into the live session when there is one)
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.shell: |
+    set -eu
+    bus=/run/user/$(id -u)/bus
+    run() { if [ -S "$bus" ]; then DBUS_SESSION_BUS_ADDRESS=unix:path=$bus "$@"; else dbus-run-session -- "$@"; fi; }
+    before=$(run dconf dump / | sha256sum)
+    grep -v '^#' /usr/local/share/ocs-look.dconf | run dconf load /
+    after=$(run dconf dump / | sha256sum)
+    [ "$before" = "$after" ] || echo changed
+  register: look_load
+  changed_when: "'changed' in look_load.stdout"

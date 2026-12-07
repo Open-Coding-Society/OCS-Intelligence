@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""ocs-fleet: live view of the Mac mini cluster, for the mastermac's (#0) monitor.
+
+Every few seconds it pings each Mac mini at its DHCP reservations (wired .10+N, Wi-Fi
+.50+N) and asks the local Ray dashboard which nodes have joined. Read-only: no SSH, no
+secrets, nothing installed on the nodes. Stdlib only.
+
+    ocs-fleet                     # #0-#30, refresh every 5 s; q quits, r refreshes now
+    OCS_FLEET_NODES=0-32 ocs-fleet
+    ocs-fleet --once              # one plain-text table, then exit
+
+Settings (env): OCS_FLEET_NODES (default 0-30), OCS_FLEET_OUT (out of use, default 29,30),
+OCS_LAN_PREFIX (default 192.168.8), OCS_RAY_DASHBOARD (default http://127.0.0.1:8265),
+OCS_FLEET_INTERVAL (seconds, default 5).
+Managed by Ansible (infra/macmini/ansible/tasks/desktop_look.yml).
+"""
+import json
+import os
+import re
+import select
+import shutil
+import subprocess
+import sys
+import termios
+import time
+import tty
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+
+
+def parse_range(spec: str) -> list[int]:
+    out: list[int] = []
+    for part in filter(None, (p.strip() for p in spec.split(","))):
+        a, _, b = part.partition("-")
+        out.extend(range(int(a), int(b or a) + 1))
+    return out
+
+
+NODES = parse_range(os.environ.get("OCS_FLEET_NODES", "0-30"))
+OUT = set(parse_range(os.environ.get("OCS_FLEET_OUT", "29,30")))
+PREFIX = os.environ.get("OCS_LAN_PREFIX", "192.168.8")
+RAY = os.environ.get("OCS_RAY_DASHBOARD", "http://127.0.0.1:8265")
+INTERVAL = float(os.environ.get("OCS_FLEET_INTERVAL", "5"))
+
+# Catppuccin Mocha, as 24-bit ANSI
+def rgb(h: str) -> str:
+    return f"\033[38;2;{int(h[1:3], 16)};{int(h[3:5], 16)};{int(h[5:7], 16)}m"
+
+
+PEACH, GREEN, RED, YELLOW = rgb("#fab387"), rgb("#a6e3a1"), rgb("#f38ba8"), rgb("#f9e2af")
+MAUVE, TEXT, SUB, DIM = rgb("#cba6f7"), rgb("#cdd6f4"), rgb("#a6adc8"), rgb("#6c7086")
+BOLD, RESET = "\033[1m", "\033[0m"
+ANSI = re.compile(r"\033\[[0-9;]*m")
+
+
+def ping(ip: str) -> float | None:
+    """Best round trip in ms over 2 tries, or None if neither answers within 1 s."""
+    try:
+        r = subprocess.run(["ping", "-n", "-q", "-c", "2", "-i", "0.2", "-W", "1", ip],
+                           capture_output=True, text=True, timeout=3)
+    except (subprocess.TimeoutExpired, OSError):
+        return None
+    m = re.search(r"= ([\d.]+)/", r.stdout)      # rtt min/avg/max/mdev = 0.4/...
+    return float(m.group(1)) if r.returncode == 0 and m else None
+
+
+def ray_nodes() -> set[str] | None:
+    """IPs of alive Ray nodes, or None if no Ray dashboard answers here."""
+    try:
+        with urllib.request.urlopen(f"{RAY}/api/v0/nodes?limit=500", timeout=1.5) as r:
+            data = json.load(r)
+    except Exception:
+        return None
+    rows = (data.get("data") or {}).get("result") or {}
+    rows = rows.get("result", []) if isinstance(rows, dict) else rows
+    return {n.get("node_ip") for n in rows if n.get("state") == "ALIVE"}
+
+
+def probe(pool: ThreadPoolExecutor) -> dict:
+    wired = {n: pool.submit(ping, f"{PREFIX}.{10 + n}") for n in NODES}
+    wifi = {n: pool.submit(ping, f"{PREFIX}.{50 + n}") for n in NODES}
+    ray = pool.submit(ray_nodes)
+    return {"wired": {n: f.result() for n, f in wired.items()},
+            "wifi": {n: f.result() for n, f in wifi.items()},
+            "ray": ray.result(), "at": datetime.now()}
+
+
+def visible(s: str) -> int:
+    return len(ANSI.sub("", s))
+
+
+def link(ms: float | None, label: str) -> str:
+    if ms is None:
+        return f"{RED}○{RESET} {DIM}{label} {'—':>7}{RESET}"
+    col = GREEN if ms < 20 else YELLOW
+    return f"{col}●{RESET} {SUB}{label}{RESET} {TEXT}{ms:>5.1f}ms{RESET}"
+
+
+def card(n: int, s: dict) -> str:
+    name = f"#{n:02d}"
+    if n in OUT:
+        return f"{DIM}{name}  out of use{RESET}"
+    head = f"{PEACH}{BOLD}{name}{RESET}" if n == 0 else f"{TEXT}{BOLD}{name}{RESET}"
+    ips = {f"{PREFIX}.{10 + n}", f"{PREFIX}.{50 + n}"}
+    in_ray = s["ray"] is not None and bool(ips & s["ray"])
+    ray = f"{MAUVE}◆ray{RESET}" if in_ray else f"{DIM}    {RESET}"
+    return f"{head}  {link(s['wired'][n], 'eth')}  {link(s['wifi'][n], 'wifi')}  {ray}"
+
+
+def render(s: dict | None, cols: int, lines_avail: int = 100) -> str:
+    now = datetime.now().strftime("%H:%M:%S")
+    title = f"{PEACH}{BOLD}OCS INTELLIGENCE{RESET}  {DIM}·{RESET}  {TEXT}mastermac{RESET} {SUB}cluster head{RESET}"
+    lines = [title + " " * max(1, cols - visible(title) - len(now)) + f"{DIM}{now}{RESET}"]
+    if s is None:
+        lines += ["", f"{SUB}probing the fleet…{RESET}"]
+        return "\n".join(lines)
+    use = [n for n in NODES if n not in OUT]
+    up = [n for n in use if s["wired"][n] is not None or s["wifi"][n] is not None]
+    nw = sum(s["wired"][n] is not None for n in use)
+    nf = sum(s["wifi"][n] is not None for n in use)
+    upc = GREEN if len(up) == len(use) else YELLOW if up else RED
+    if s["ray"] is None:
+        ray = f"{DIM}ray head not running{RESET}"
+    else:
+        ray = f"{MAUVE}◆ ray {len(s['ray'])} nodes{RESET}"
+    lines.append(f"{upc}{BOLD}{len(up)}/{len(use)} up{RESET}   {SUB}wired{RESET} {TEXT}{nw}{RESET}"
+                 f"   {SUB}wifi{RESET} {TEXT}{nf}{RESET}   {ray}")
+    lines.append(f"{DIM}{'─' * cols}{RESET}")
+    cells = [card(n, s) for n in NODES]
+    width = max(visible(c) for c in cells) + 4
+    per = max(1, cols // width)
+    rows = -(-len(cells) // per)
+    gap = 2 * rows + 4 <= lines_avail        # a blank line between rows, if it fits
+    for r in range(rows):          # column-major, so numbers read down each column
+        row = [cells[c * rows + r] for c in range(per) if c * rows + r < len(cells)]
+        lines.append("".join(c + " " * (width - visible(c)) for c in row).rstrip())
+        if gap:
+            lines.append("")
+    probed = s["at"].strftime("%H:%M:%S")
+    lines.append(f"{DIM}pinged {probed} · eth {PREFIX}.10+N · wifi {PREFIX}.50+N · "
+                 f"q quit · r refresh{RESET}")
+    return "\n".join(lines)
+
+
+def once() -> int:
+    with ThreadPoolExecutor(64) as pool:
+        s = probe(pool)
+    print(ANSI.sub("", render(s, 100)))
+    return 0
+
+
+def live() -> int:
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
+    out = sys.stdout
+    out.write("\033[?1049h\033[?25l")          # alternate screen, hide cursor
+    state, last = None, 0.0
+    try:
+        tty.setcbreak(fd)
+        with ThreadPoolExecutor(64) as pool:
+            pending = pool.submit(probe, pool)
+            while True:
+                if pending.done():
+                    state, last = pending.result(), time.monotonic()
+                    pending = None
+                if pending is None and time.monotonic() - last >= INTERVAL:
+                    pending = pool.submit(probe, pool)
+                size = shutil.get_terminal_size()
+                frame = render(state, size.columns, size.lines).replace("\n", "\033[K\n")
+                out.write("\033[H" + frame + "\033[K\033[J")   # redraw in place, no flicker
+                out.flush()
+                if select.select([sys.stdin], [], [], 1.0)[0]:
+                    key = sys.stdin.read(1)
+                    if key in ("q", "Q"):
+                        return 0
+                    if key in ("r", "R") and pending is None:
+                        pending = pool.submit(probe, pool)
+    except KeyboardInterrupt:
+        return 0
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+        out.write("\033[?25h\033[?1049l")
+        out.flush()
+
+
+if __name__ == "__main__":
+    sys.exit(once() if "--once" in sys.argv or not sys.stdin.isatty() else live())

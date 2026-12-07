@@ -1,0 +1,26 @@
+# Shell look and tools for the mastermac (#0). Sourced from ~/.bashrc (one managed line).
+# Managed by Ansible (tasks/desktop_look.yml): edit in the repo, not on #0.
+[[ $- == *i* ]] || return
+
+command -v starship >/dev/null && eval "$(starship init bash)"
+command -v zoxide >/dev/null && eval "$(zoxide init bash)"
+[ -f /usr/share/doc/fzf/examples/key-bindings.bash ] && . /usr/share/doc/fzf/examples/key-bindings.bash
+export FZF_DEFAULT_OPTS="--height 40% --layout reverse --border rounded \
+  --color=bg+:#313244,spinner:#f5e0dc,hl:#f38ba8,fg:#cdd6f4,header:#f38ba8,info:#cba6f7 \
+  --color=pointer:#fab387,marker:#b4befe,fg+:#cdd6f4,prompt:#fab387,hl+:#f38ba8,border:#45475a"
+
+if command -v eza >/dev/null; then
+  alias ls='eza --group-directories-first --icons=auto'
+  alias ll='eza -l --group-directories-first --icons=auto --git'
+  alias la='eza -la --group-directories-first --icons=auto --git'
+  alias tree='eza --tree --icons=auto'
+fi
+command -v batcat >/dev/null && alias bat='batcat'
+export BAT_THEME="${BAT_THEME:-ansi}"   # follows the terminal's Catppuccin colors
+alias fleet='ocs-fleet'
+alias cockpit='ocs-cockpit'
+
+# A new Ghostty window (not tmux, not SSH) says hello.
+if [[ $TERM_PROGRAM == ghostty && -z $TMUX && -z $SSH_CONNECTION ]] && command -v fastfetch >/dev/null; then
+  fastfetch
+fi

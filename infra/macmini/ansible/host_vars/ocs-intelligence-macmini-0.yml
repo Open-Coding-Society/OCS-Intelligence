@@ -1,3 +1,26 @@
 # The mastermac: the one Mac mini with a desktop (Ubuntu 26.04 desktop, GNOME; upgraded from 24.04 on 2026-12-01), monitor and
 # keyboard. NetworkManager keeps its network (tasks/network_desktop.yml).
 ocs_manage_network: false
+
+# Its desktop look and cluster-head tools: tasks/desktop_look.yml, files/desktop/.
+ocs_desktop_user: ocs
+ocs_desktop_packages:
+  - ghostty
+  - starship
+  - fastfetch
+  - eza
+  - bat
+  - zoxide
+  - fzf
+  - fonts-jetbrains-mono
+  - fonts-inter
+  - bibata-cursor-theme
+  - librsvg2-bin               # rsvg-convert: render the SVG wallpaper to check it
+  - gnome-shell-extension-manager
+# Pinned to extensions.gnome.org version tags (checked for GNOME 50 on 2026-12-07). To
+# update one: https://extensions.gnome.org/extension-info/?uuid=UUID&shell_version=50
+ocs_desktop_extensions:
+  - {uuid: blur-my-shell@aunetx, tag: 78246}                     # v78
+  - {uuid: just-perfection-desktop@just-perfection, tag: 74466}  # v37
+  - {uuid: Vitals@CoreCoding.com, tag: 76696}                    # v86
+  - {uuid: space-bar@luchrioh, tag: 76085}                       # v40

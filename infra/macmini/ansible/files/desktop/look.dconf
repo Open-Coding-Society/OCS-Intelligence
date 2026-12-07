@@ -1,0 +1,136 @@
+# The mastermac's (#0) desktop look, loaded into user ocs's dconf (`dconf load /`).
+# Managed by Ansible (tasks/desktop_look.yml). Not locked: tweak freely in Settings, but a
+# playbook run with --tags desktop puts these keys back. The screen-never-blanks keys are
+# separate, system-wide and locked (tasks/desktop.yml).
+# Palette: Catppuccin Mocha with peach, the OCS orange, as the accent.
+
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+accent-color='orange'
+gtk-theme='Yaru-dark'
+icon-theme='Yaru-dark'
+cursor-theme='Bibata-Modern-Classic'
+cursor-size=24
+font-name='Inter 11'
+document-font-name='Inter 11'
+monospace-font-name='JetBrains Mono 11'
+clock-format='24h'
+clock-show-weekday=true
+enable-hot-corners=false
+
+[org/gnome/desktop/wm/preferences]
+titlebar-font='Inter Semi-Bold 11'
+num-workspaces=4
+
+[org/gnome/mutter]
+dynamic-workspaces=false
+center-new-windows=true
+
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/ocs/ocs-cluster-wallpaper.svg'
+picture-uri-dark='file:///usr/share/backgrounds/ocs/ocs-cluster-wallpaper.svg'
+picture-options='zoom'
+primary-color='#11111b'
+color-shading-type='solid'
+
+[org/gnome/desktop/screensaver]
+picture-uri='file:///usr/share/backgrounds/ocs/ocs-cluster-wallpaper.svg'
+picture-options='zoom'
+primary-color='#11111b'
+
+[org/gnome/shell]
+favorite-apps=['com.mitchellh.ghostty.desktop', 'ocs-cockpit.desktop', 'ocs-ray-dashboard.desktop', 'firefox_firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Settings.desktop']
+enabled-extensions=['blur-my-shell@aunetx', 'just-perfection-desktop@just-perfection', 'Vitals@CoreCoding.com', 'space-bar@luchrioh']
+disabled-extensions=['ding@rastersoft.com']
+
+# Super+1..4 go to workspace 1..4, Super+Shift+1..4 move the window there (the dock's
+# Super+N app hotkeys are switched off to free them). Super+Enter: Ghostty.
+# Super+Shift+Enter: the cockpit.
+[org/gnome/shell/keybindings]
+switch-to-application-1=@as []
+switch-to-application-2=@as []
+switch-to-application-3=@as []
+switch-to-application-4=@as []
+
+[org/gnome/desktop/wm/keybindings]
+switch-to-workspace-1=['<Super>1']
+switch-to-workspace-2=['<Super>2']
+switch-to-workspace-3=['<Super>3']
+switch-to-workspace-4=['<Super>4']
+move-to-workspace-1=['<Super><Shift>1']
+move-to-workspace-2=['<Super><Shift>2']
+move-to-workspace-3=['<Super><Shift>3']
+move-to-workspace-4=['<Super><Shift>4']
+
+[org/gnome/settings-daemon/plugins/media-keys]
+custom-keybindings=['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/ocs-terminal/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/ocs-cockpit/']
+
+[org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/ocs-terminal]
+name='Terminal (Ghostty)'
+command='ghostty'
+binding='<Super>Return'
+
+[org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/ocs-cockpit]
+name='OCS Cockpit'
+command='ghostty --title="OCS Cockpit" --maximize=true -e ocs-cockpit'
+binding='<Super><Shift>Return'
+
+# Ubuntu's dock (a dash-to-dock fork): small, floating, auto-hiding; blur-my-shell draws its background.
+[org/gnome/shell/extensions/dash-to-dock]
+dock-position='BOTTOM'
+extend-height=false
+dock-fixed=false
+autohide=true
+intellihide=true
+dash-max-icon-size=40
+transparency-mode='FIXED'
+background-opacity=0.0
+custom-theme-shrink=true
+show-trash=false
+show-mounts=false
+running-indicator-style='DOTS'
+hot-keys=false
+click-action='focus-or-appspread'
+
+# Blur on the panel, dock and overview only, and static (blurred once, not every frame):
+# cheap on the Haswell iGPU, and nothing left over for the Ray head to compete with.
+[org/gnome/shell/extensions/blur-my-shell]
+sigma=30
+brightness=0.6
+
+[org/gnome/shell/extensions/blur-my-shell/panel]
+blur=true
+static-blur=true
+
+[org/gnome/shell/extensions/blur-my-shell/dash-to-dock]
+blur=true
+static-blur=true
+
+[org/gnome/shell/extensions/blur-my-shell/overview]
+blur=true
+
+[org/gnome/shell/extensions/blur-my-shell/applications]
+blur=false
+
+[org/gnome/shell/extensions/blur-my-shell/popup]
+static-blur=true
+
+[org/gnome/shell/extensions/just-perfection]
+startup-status=0
+workspace-wrap-around=true
+window-demands-attention-focus=true
+world-clock=false
+weather=false
+accessibility-menu=false
+quick-settings-airplane-mode=false
+panel-button-padding-size=6
+
+# Vitals: CPU, memory, hottest sensor, network in the top bar; no public-IP lookups.
+[org/gnome/shell/extensions/vitals]
+hot-sensors=['_processor_usage_', '_memory_usage_', '__temperature_max__', '__network-rx_max__']
+update-time=3
+include-public-ip=false
+show-voltage=false
+show-battery=false
+fixed-widths=true
+monitor-cmd='ghostty -e btop'

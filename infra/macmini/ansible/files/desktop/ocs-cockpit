@@ -1,0 +1,14 @@
+#!/bin/sh
+# ocs-cockpit: the mastermac's (#0) cluster view, a tmux session "cockpit".
+#   window 1 "cluster": ocs-fleet (left) and btop (right)
+#   window 2 "shell":   a shell
+# Attaches if it's already running, so it survives closing the terminal.
+# Managed by Ansible (infra/macmini/ansible/tasks/desktop_look.yml).
+S=cockpit
+if ! tmux has-session -t "$S" 2>/dev/null; then
+  tmux new-session -d -s "$S" -n cluster -x 240 -y 60 ocs-fleet
+  tmux split-window -h -l 45% -t "$S:cluster" btop
+  tmux select-pane -t "$S:cluster.1"
+  tmux new-window -d -t "$S" -n shell
+fi
+exec tmux attach-session -t "$S"
