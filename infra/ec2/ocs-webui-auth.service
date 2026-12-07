@@ -1,18 +1,24 @@
 [Unit]
-Description=OCS Intelligence Open WebUI sign-in check (Nginx auth_request, decision 0017)
+Description=OCS Intelligence Open WebUI sign-in check and student key endpoint (decisions 0017, 0018)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
 EnvironmentFile=/etc/ocs-webui-auth/webui-auth.env
+# Root-only (0600): LITELLM_MASTER_KEY=..., copied from /etc/ocs-key-service/.env.
+EnvironmentFile=/etc/ocs-webui-auth/litellm.env
 WorkingDirectory=/opt/ocs-webui-auth
-# One worker: the answer cache lives in process memory.
+# One worker: the answer cache and the per-student key locks live in process memory.
 ExecStart=/opt/ocs-webui-auth/.venv/bin/python -m uvicorn webui_auth.main:app \
   --host 127.0.0.1 --port 9101 --workers 1 --no-access-log
 Restart=on-failure
 RestartSec=3
 DynamicUser=true
+# Student keys (keys.db), private to this service.
+StateDirectory=ocs-webui-auth
+StateDirectoryMode=0700
+UMask=0077
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict

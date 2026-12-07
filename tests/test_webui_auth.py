@@ -21,6 +21,14 @@ def make_client(handler, **overrides):
         cache_seconds=60,
         cache_max_entries=100,
         timeout_seconds=1,
+        litellm_url="http://litellm.test",
+        litellm_master_key="master-test",
+        key_db_path=":memory:",
+        pages_origins=frozenset({"https://pages.test"}),
+        public_api_url="https://ai.test/v1",
+        chat_url="https://ai.test/",
+        key_rpm_limit=0,
+        key_max_parallel=0,
     )
     for name, value in overrides.items():
         setattr(settings, name, value)

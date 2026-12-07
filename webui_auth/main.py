@@ -9,11 +9,13 @@ Nginx `auth_request` sends each request's headers here (no body). The answer is 
 - 403: signed in, but the account may not use Open WebUI (a guest, when guests are off).
 - 502: Flask couldn't be asked.
 
+The same service also gives each student their LiteLLM API key for the pages profile (`/ocs/key`, keys.py).
+
 Who the caller is comes from Flask `GET /api/id`, given the caller's `jwt_python_flask` cookie. Flask checks the
 signature, the expiry and the password-change counter, so this service never needs Flask's secret. Answers are
 cached for a short time per token so a page load doesn't become dozens of Flask calls.
 
-Design and trade-offs: docs/decisions/0017-open-webui-sign-in-with-ocs-accounts.md
+Design and trade-offs: docs/decisions/0017-open-webui-sign-in-with-ocs-accounts.md and 0018-ocs-linked-litellm-keys.md
 """
 
 import hashlib
@@ -28,6 +30,8 @@ from dataclasses import dataclass, field
 
 import httpx
 from fastapi import FastAPI, Request, Response
+
+from .keys import KeyService, KeyStore, LiteLLM, add_key_routes
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 logger = logging.getLogger("webui_auth")
@@ -57,12 +61,29 @@ class Settings:
     cache_seconds: float = field(default_factory=lambda: float(os.environ.get("OCS_CACHE_SECONDS", "60")))
     cache_max_entries: int = field(default_factory=lambda: int(os.environ.get("OCS_CACHE_MAX_ENTRIES", "5000")))
     timeout_seconds: float = field(default_factory=lambda: float(os.environ.get("OCS_TIMEOUT_SECONDS", "5")))
+    # Student API keys (keys.py). The master key comes from its own root-only env file.
+    litellm_url: str = field(default_factory=lambda: os.environ.get("OCS_LITELLM_URL", "http://127.0.0.1:4000").rstrip("/"))
+    litellm_master_key: str = field(default_factory=lambda: os.environ.get("LITELLM_MASTER_KEY", ""))
+    key_db_path: str = field(default_factory=lambda: os.environ.get("OCS_KEY_DB", "/var/lib/ocs-webui-auth/keys.db"))
+    pages_origins: frozenset[str] = field(
+        default_factory=lambda: frozenset(
+            o.strip() for o in os.environ.get("OCS_PAGES_ORIGINS", "https://pages.opencodingsociety.com").split(",") if o.strip()
+        )
+    )
+    public_api_url: str = field(
+        default_factory=lambda: os.environ.get("OCS_PUBLIC_API_URL", "https://ai.opencodingsociety.com/v1")
+    )
+    chat_url: str = field(default_factory=lambda: os.environ.get("OCS_CHAT_URL", "https://ai.opencodingsociety.com/"))
+    key_rpm_limit: int = field(default_factory=lambda: int(os.environ.get("OCS_KEY_RPM_LIMIT", "0")))
+    key_max_parallel: int = field(default_factory=lambda: int(os.environ.get("OCS_KEY_MAX_PARALLEL", "0")))
 
 
 @dataclass(frozen=True)
 class Verdict:
     status: int
     headers: dict[str, str]
+    # The OCS uid (lowercase) when status is 200 because of an OCS sign-in.
+    uid: str | None = None
 
 
 ANONYMOUS = Verdict(401, {})
@@ -132,6 +153,7 @@ def verdict_for_user(user: dict, settings: Settings) -> Verdict:
             "X-OCS-Role": "admin" if uid in settings.admin_uids else "user",
             "X-OCS-Groups": f"ocs-{ocs_role}",
         },
+        uid=uid,
     )
 
 
@@ -142,8 +164,13 @@ class Verifier:
         self.cache = TTLCache(settings.cache_seconds, settings.cache_max_entries)
 
     async def check(self, request: Request) -> Verdict:
+        """For Nginx: an Open WebUI API key passes without an identity, anything else needs OCS sign-in."""
         if is_api_key_request(request):
             return API_KEY
+        return await self.identify(request)
+
+    async def identify(self, request: Request) -> Verdict:
+        """Who the OCS cookie belongs to. Never passes on an API key."""
         token = ocs_token(request, self.settings.cookie_name)
         if token is None:
             return ANONYMOUS
@@ -183,12 +210,15 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
     async def lifespan(app: FastAPI):
         async with httpx.AsyncClient(transport=transport, follow_redirects=False) as client:
             app.state.verifier = Verifier(settings, client)
+            app.state.keys = KeyService(settings, app.state.verifier, LiteLLM(settings, client), KeyStore(settings.key_db_path))
             logger.info(
-                "Open WebUI auth check starting: flask=%s admins=%d guests=%s cache=%ss",
+                "Open WebUI auth check starting: flask=%s admins=%d guests=%s cache=%ss litellm=%s master_key=%s",
                 settings.flask_url,
                 len(settings.admin_uids),
                 "allowed" if settings.allow_limited else "refused",
                 settings.cache_seconds,
+                settings.litellm_url,
+                "set" if settings.litellm_master_key else "MISSING",
             )
             yield
 
@@ -198,6 +228,8 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
     async def check(request: Request) -> Response:
         verdict = await request.app.state.verifier.check(request)
         return Response(status_code=verdict.status, headers=verdict.headers)
+
+    add_key_routes(app, settings)
 
     @app.get("/healthz")
     async def healthz() -> dict:
