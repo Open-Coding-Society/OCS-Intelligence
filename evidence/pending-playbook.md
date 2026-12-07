@@ -49,6 +49,11 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 - **Not yet seen:**
   - The extensions load at the next login of `ocs` (Wayland can't restart the shell in place).
   - GNOME's Screenshot API refused a remote capture ("Screenshot is not allowed"), so a photo of the screen is still needed.
+- **Approved by the team (2026-12-07), to do next:**
+  - Log `ocs` out and back in on #0 so the extensions and cockpit load, then check them over SSH.
+  - Fan-out commands from #0 to every node: an SSH key from #0 on all nodes, plus `clush`. The nodes have no UI and get functional tools only, no ricing.
+  - Prometheus (and Grafana) on #0, scraping the nodes' existing `prometheus-node-exporter`.
+  - A screen lock on #0.
 - **Repo note:** a parallel session's commit (`b71ea37`) swept in the first video render (about 19 MB). `55611d0` removed it, but it stays in public history unless the team rewrites it.
 
 ## Week of 2026-11-30
