@@ -27,14 +27,14 @@ dynamic-workspaces=false
 center-new-windows=true
 
 [org/gnome/desktop/background]
-picture-uri='file:///usr/share/backgrounds/ocs/ocs-cluster-wallpaper.svg'
-picture-uri-dark='file:///usr/share/backgrounds/ocs/ocs-cluster-wallpaper.svg'
+picture-uri='file:///home/ocs/.local/share/ocs/cluster-wallpaper.svg'
+picture-uri-dark='file:///home/ocs/.local/share/ocs/cluster-wallpaper.svg'
 picture-options='zoom'
 primary-color='#11111b'
 color-shading-type='solid'
 
 [org/gnome/desktop/screensaver]
-picture-uri='file:///usr/share/backgrounds/ocs/ocs-cluster-wallpaper.svg'
+picture-uri='file:///home/ocs/.local/share/ocs/cluster-wallpaper.svg'
 picture-options='zoom'
 primary-color='#11111b'
 

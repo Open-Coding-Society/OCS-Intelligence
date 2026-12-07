@@ -1,0 +1,11 @@
+# Every minute while ocs is logged in. Managed by Ansible (tasks/desktop_look.yml).
+[Unit]
+Description=OCS cluster wallpaper, every minute
+
+[Timer]
+OnActiveSec=15s
+OnUnitActiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

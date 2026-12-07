@@ -17,6 +17,7 @@ ocs_desktop_packages:
   - bibata-cursor-theme
   - librsvg2-bin               # rsvg-convert: render the SVG wallpaper to check it
   - gnome-shell-extension-manager
+  - libnotify-bin               # notify-send: ocs-wallpaper's node down/back notices
 # Pinned to extensions.gnome.org version tags (checked for GNOME 50 on 2026-12-07). To
 # update one: https://extensions.gnome.org/extension-info/?uuid=UUID&shell_version=50
 ocs_desktop_extensions:

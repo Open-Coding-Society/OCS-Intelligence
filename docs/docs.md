@@ -26,6 +26,7 @@ Start here. Every doc in the repo is linked from this page, either directly or t
 | [Coding with OCS](./guides/coding-with-ocs.md) | Students using Copilot or Aider to work on code |
 | [Using the API](./guides/using-the-api.md) | Anyone calling the API with curl or Python |
 | [NetBird access](./guides/netbird-access.md) | Operators: SSH to the rig and EC2 |
+| [The mastermac's desktop](./guides/mastermac-desktop.md) | Anyone at the cluster head (#0): live cluster wallpaper, cockpit, keys, how to change the look |
 
 ## Architecture (how it works and why)
 

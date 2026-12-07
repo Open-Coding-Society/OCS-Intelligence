@@ -1,0 +1,108 @@
+---
+status: draft
+last_verified: 2026-12-07
+---
+
+# How to use the mastermac's desktop (the cluster head)
+
+By the end you can read the cluster at a glance on the room monitor, open the cockpit and a terminal from the keyboard, and change the desktop's look through the repo.
+
+**Draft:** deployed to #0 on 2026-12-07 with the playbook (`failed=0`, and a rerun changed nothing). The live wallpaper, its timer, and the look settings were checked on the machine. The four new shell extensions only load after the next login, so the blurred panel, Vitals and Space Bar haven't been seen running yet. Nobody has looked at the screen since the change.
+
+## Before you start
+
+- You're at #0 (the Mac mini with the monitor and keyboard), signed in as `ocs`. To change it from a laptop, see [set up the Mac minis](../operations/set-up-mac-minis.md#the-mastermac-0).
+- Everything below is set by [`tasks/desktop_look.yml`](../../infra/macmini/ansible/tasks/desktop_look.yml), from files in [`files/desktop/`](../../infra/macmini/ansible/files/desktop/). Change those, not the machine. A rerun puts managed settings back.
+
+## What's on the screen
+
+**The wallpaper is a live map of the cluster.** #0 is in the middle, #1–#30 on the ring. Every minute, `ocs-wallpaper` probes the fleet and redraws the map if anything changed:
+
+| Looks like | Means |
+|---|---|
+| Lavender dot | The node answers pings at its reservation (Wi-Fi `.50+N` or wired `.10+N`) |
+| Small dark centre in the dot | It answers on the cable |
+| Green, glowing dot and spoke | It has joined the Ray cluster (from the Ray dashboard on #0) |
+| Red ring | No answer on either link for two probes in a row (about 2 minutes) |
+| Dashed grey ring | Out of use (#29, #30 until they get power cables) |
+
+The caption counts nodes that are up and in Ray, and gives the time of the last change. When a node drops or comes back, a desktop notification names it.
+
+**The cockpit opens at login:** a maximized Ghostty window running tmux session `cockpit`.
+- Window 1 (`cluster`): `ocs-fleet` (every node's wired and Wi-Fi ping, and Ray membership, refreshed every 5 s) beside `btop`.
+- Window 2 (`shell`): a shell.
+
+Closing the window leaves the session running. Reopen it with **Super+Shift+Enter** or the dock.
+
+**Top bar:** Vitals shows CPU, memory, the hottest temperature and network. Click it for every sensor. Space Bar shows the workspaces.
+
+## Keys
+
+| Keys | Does |
+|---|---|
+| Super+Enter | New Ghostty terminal |
+| Super+Shift+Enter | The cockpit |
+| Super+1…4 | Go to workspace 1–4 |
+| Super+Shift+1…4 | Move the window to workspace 1–4 |
+| Super | Overview and search |
+| tmux: Ctrl+b then `\|` or `-` | Split the pane side by side or stacked |
+| tmux: Ctrl+b then 1 / 2 | Cockpit window 1 or 2 |
+| In `ocs-fleet`: `r` / `q` | Probe now / quit |
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `ocs-fleet` | Live fleet table. `--once` prints it once; `--json` prints one probe as JSON |
+| `ocs-cockpit` (or `cockpit`) | Attach to the cockpit session (creates it if needed) |
+| `ocs-wallpaper --force` | Probe and redraw the wallpaper now |
+| `fastfetch` | This machine at a glance (shown when a Ghostty window opens) |
+| `ll`, `la`, `tree` | `eza` listings with git status |
+| `z <part of a path>` | Jump to a folder you've been to (zoxide) |
+| Ctrl+R, Ctrl+T | Fuzzy history search, fuzzy file picker (fzf) |
+
+The **Ray Dashboard** in the dock opens `http://127.0.0.1:8265`. It answers only while a Ray head runs on #0.
+
+## The look, and where it lives
+
+| Part | Choice | File in `files/desktop/` |
+|---|---|---|
+| Palette | [Catppuccin](https://github.com/catppuccin/catppuccin) Mocha, peach (OCS orange) as the accent | everywhere |
+| GNOME | Yaru dark, orange accent, Inter / JetBrains Mono, Bibata cursor, 4 fixed workspaces | `look.dconf` |
+| Shell extensions | Blur my Shell (static blur, panel and dock only), Just Perfection, Vitals, Space Bar; desktop icons off | versions pinned in [#0's host_vars](../../infra/macmini/ansible/host_vars/ocs-intelligence-macmini-0.yml) |
+| Terminal | [Ghostty](https://github.com/ghostty-org/ghostty) (default terminal) | `ghostty.conf` |
+| Prompt | [starship](https://github.com/starship/starship) | `starship.toml` |
+| System info | [fastfetch](https://github.com/fastfetch-cli/fastfetch), OCS logo, no serial | `fastfetch.jsonc`, `fastfetch-logo.txt` |
+| Monitor | [btop](https://github.com/aristocratos/btop) with [catppuccin/btop](https://github.com/catppuccin/btop) | `btop-catppuccin_mocha.theme` |
+| Shell tools | eza, bat (`bat`), zoxide, fzf | `bashrc` |
+| Wallpaper | `ocs-wallpaper` (live), the static version in `ocs-cluster-wallpaper.svg` | `ocs-wallpaper`, `ocs-wallpaper.{service,timer}` |
+
+Why this set:
+- **GNOME stays.** The team uses this screen and its Wi-Fi menu, and the screen-never-blanks settings are GNOME's.
+- **Libadwaita apps aren't re-themed.** GTK theme hacks break them, so the native dark style and accent are used.
+- **Blur is static** and covers only the panel and dock. The Haswell iGPU then does almost nothing, so the Ray head doesn't compete with the desktop.
+
+To change something, edit the file, then run from the laptop:
+
+```bash
+cd infra/macmini/ansible
+uv run --group ansible ansible-playbook site.yml --limit ocs-intelligence-macmini-0 --tags desktop
+```
+
+`look.dconf` isn't locked: tweak in Settings freely, but the next run with `--tags desktop` resets those keys. After changing `ocs-wallpaper`'s drawing code, refresh the static copy with `python3 infra/macmini/ansible/files/desktop/ocs-wallpaper --static infra/macmini/ansible/files/desktop/ocs-cluster-wallpaper.svg`; a test checks they match.
+
+## Check it worked
+
+- `systemctl --user list-timers ocs-wallpaper.timer` shows it ran within the last minute.
+- `grep -o 'cluster head · [^<]*' ~/.local/share/ocs/cluster-wallpaper.svg` shows the current count.
+- `gnome-extensions list --enabled` includes `blur-my-shell@aunetx`, `just-perfection-desktop@just-perfection`, `Vitals@CoreCoding.com` and `space-bar@luchrioh` (after a login).
+
+## If something goes wrong
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| No blur, no Vitals, no workspace bar | Extensions installed while logged in; Wayland loads them at login | Log out and back in |
+| An extension shows an error after a GNOME update | The pinned version doesn't support the new GNOME | Pick a new `version_tag` (link in host_vars) and rerun |
+| Wallpaper still the old picture | Timer not running (user session not started) | `systemctl --user start ocs-wallpaper.timer`; `journalctl --user -u ocs-wallpaper` |
+| Every node red | #0's network is down, or the LAN changed | `ocs-fleet --once`; check `OCS_LAN_PREFIX` |
+| Ghostty doesn't open | GPU/OpenGL problem | Use the GNOME Terminal from the app grid; `ghostty` from it shows the error |

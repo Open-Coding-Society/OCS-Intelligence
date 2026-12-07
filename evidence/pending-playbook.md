@@ -13,6 +13,44 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 
 **Sprint 4 was written up on 2026-10-23.** Its hardware and inference entries moved into [the hardware playbook](./sprint4/2026-10-19-rig-hardware-ninth-gpu-driver-580.md) and [the inference playbook](./sprint4/2026-10-15-inference-on-both-rigs.md). Everything below feeds Sprint 5 ([plan](../docs/project/roadmap.md#sprint-5-plan)).
 
+## Week of 2026-12-07
+
+### Rigs and hardware
+
+#### 2026-12-07: the mastermac (#0) gets its desktop look, a live cluster wallpaper and a cockpit
+
+- **Asked (team):** a clean, good-looking desktop for #0, function first, set up as the head and UI for the Mac mini cluster once the 48-port switch arrives. Everything saved in the repo.
+- **Machine:** Mac mini (Macmini7,1), i5-4278U, Iris 5100 (Haswell), 16 GB, 1080p monitor over HDMI. Ubuntu 26.04.1, GNOME Shell 50.1 on Wayland.
+- **Approach:**
+  - Keep GNOME and stay native: Yaru dark, GNOME's orange accent, Inter and JetBrains Mono. No GTK theme hacks, which break libadwaita apps.
+  - Catppuccin Mocha with peach as the accent everywhere else: Ghostty (from apt, the default terminal), starship, fastfetch, btop, tmux, fzf.
+  - Four shell extensions, pinned to extensions.gnome.org version tags; each one's `metadata.json` was checked for `"50"`:
+    - Blur my Shell: static blur, panel and dock only, so the Haswell iGPU stays idle for the Ray head.
+    - Just Perfection.
+    - Vitals: no public-IP lookups.
+    - Space Bar.
+  - Desktop icons are off. All of it is in `tasks/desktop_look.yml` and `files/desktop/` (tag `desktop`).
+- **Cluster functions:**
+  - `ocs-fleet`: a live table of every node's wired and Wi-Fi ping, plus Ray membership from the local dashboard API. Stdlib only, read-only, no SSH.
+  - `ocs-cockpit`: tmux with `ocs-fleet` and `btop`. It opens at login, maximized.
+  - A Ray Dashboard launcher.
+  - Keys: Super+Enter, Super+Shift+Enter, Super+1–4.
+- **Wallpaper:** a star map of the cluster (#0 in the middle, #1–#30 on a ring). An animated video loop was tried and dropped: the team preferred the map because it represents the real system.
+  - The map is now live. A user timer runs `ocs-wallpaper` every minute. It redraws only when a node's state changes, and sends a desktop notification when a node drops or comes back.
+  - A node shows as down only after 2 probes in a row miss. The first live run had shown one Wi-Fi node down for a single missed ping.
+  - GNOME 50's background cache watches the file. A test with its monitor flags saw `deleted`, `created`, `changes-done-hint` on each atomic replace, so the screen repaints.
+- **Result:**
+  - Playbook on #0: `failed=0`, and a rerun gave `changed=0`.
+  - The timer runs (`Result=success`); the wallpaper reads `27/28 up · ray off` at its first run.
+  - Ghostty starts on the iGPU with no OpenGL errors.
+  - `ocs-fleet --once` from the laptop: 29/29 up.
+  - Offline tests in `tests/test_mastermac_desktop.py`.
+  - Guide: [the mastermac's desktop](../docs/guides/mastermac-desktop.md).
+- **Not yet seen:**
+  - The extensions load at the next login of `ocs` (Wayland can't restart the shell in place).
+  - GNOME's Screenshot API refused a remote capture ("Screenshot is not allowed"), so a photo of the screen is still needed.
+- **Repo note:** a parallel session's commit (`b71ea37`) swept in the first video render (about 19 MB). `55611d0` removed it, but it stays in public history unless the team rewrites it.
+
 ## Week of 2026-11-30
 
 ### Inference and models

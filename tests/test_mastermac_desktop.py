@@ -86,14 +86,60 @@ def test_look_settings_enable_exactly_the_pinned_extensions():
     assert "ocs-cockpit.desktop" in cp["org/gnome/shell"]["favorite-apps"]
 
 
-def test_wallpaper_is_up_to_date_with_its_generator():
-    spec = importlib.util.spec_from_file_location("wp", REPO / "scripts" / "visuals" / "mastermac_wallpaper.py")
-    wp = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(wp)
-    assert (DESKTOP / "ocs-cluster-wallpaper.svg").read_text() == wp.svg()
+wp_loader = importlib.machinery.SourceFileLoader("ocs_wallpaper", str(DESKTOP / "ocs-wallpaper"))
+wp_spec = importlib.util.spec_from_loader("ocs_wallpaper", wp_loader)
+wallpaper = importlib.util.module_from_spec(wp_spec)
+wp_loader.exec_module(wallpaper)
+
+
+def test_static_wallpaper_is_up_to_date():
+    assert (DESKTOP / "ocs-cluster-wallpaper.svg").read_text() == wallpaper.svg(wallpaper.static_state())
+
+
+def live_state() -> dict:
+    nodes = {str(n): {"wired": None, "wifi": 3.0, "ray": n in (1, 2), "out": n in (29, 30)} for n in range(31)}
+    nodes["7"]["wifi"] = None
+    nodes["25"]["wired"] = 0.4
+    return {"at": "2026-12-07T10:55:00", "ray_running": True, "nodes": nodes}
+
+
+def test_live_wallpaper_shows_state():
+    out = wallpaper.svg(live_state())
+    assert "27/28 up" in out and "ray 2" in out and "since 10:55" in out
+    assert out.count(f'stroke="{wallpaper.RED}" stroke-width="2"') == 1      # #7 down
+    assert out.count('fill="url(#raydot)"') == 2                              # #1, #2 in Ray
+    assert out.count(f'r="2" fill="{wallpaper.BASE}"') == 1                   # #25 wired
+
+
+def test_notify_only_on_change(monkeypatch):
+    sent = []
+    monkeypatch.setattr(wallpaper.subprocess, "run", lambda cmd, **kw: sent.append(cmd))
+    cur = live_state()
+    wallpaper.notify({}, cur)                      # first run: nothing
+    assert not sent
+    prev = live_state()
+    prev["nodes"]["7"]["wifi"] = 3.0               # #7 was up, now down
+    cur["nodes"]["9"]["wifi"] = None
+    prev["nodes"]["9"]["wifi"] = None
+    cur["nodes"]["9"]["wired"] = 0.5               # #9 came back on its cable
+    wallpaper.notify(prev, cur)
+    assert [c[-2:] for c in sent] == [["Mac mini down", "#7"], ["Mac mini back", "#9"]]
 
 
 def test_no_serial_shown_on_screen():
     """fastfetch must not print the Mac's serial number (public repo, AGENTS.md)."""
     cfg = (DESKTOP / "fastfetch.jsonc").read_text().lower()
     assert '"serial' not in cfg and '"type": "board"' not in cfg and '"type": "bios"' not in cfg
+
+
+def test_one_missed_probe_is_not_down():
+    prev = live_state()                           # #7 already down here
+    cur = live_state()
+    cur["nodes"]["12"]["wifi"] = None             # #12 misses once
+    cur = wallpaper.smooth(prev, cur)
+    assert cur["nodes"]["12"]["wifi"] == 3.0      # still shown up
+    assert cur["nodes"]["7"]["wifi"] is None      # down stays down
+    again = live_state()
+    again["nodes"]["12"]["wifi"] = None           # #12 misses twice: now down
+    again = wallpaper.smooth(cur, again)
+    assert again["nodes"]["12"]["wifi"] is None and again["misses"]["12"] == 2

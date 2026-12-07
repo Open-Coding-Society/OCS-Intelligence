@@ -8,6 +8,7 @@ secrets, nothing installed on the nodes. Stdlib only.
     ocs-fleet                     # #0-#30, refresh every 5 s; q quits, r refreshes now
     OCS_FLEET_NODES=0-32 ocs-fleet
     ocs-fleet --once              # one plain-text table, then exit
+    ocs-fleet --json              # one probe as JSON (ocs-wallpaper draws from this)
 
 Settings (env): OCS_FLEET_NODES (default 0-30), OCS_FLEET_OUT (out of use, default 29,30),
 OCS_LAN_PREFIX (default 192.168.8), OCS_RAY_DASHBOARD (default http://127.0.0.1:8265),
@@ -150,6 +151,22 @@ def once() -> int:
     return 0
 
 
+def as_json() -> int:
+    """One probe as JSON: per node, up/down per link and whether it's in Ray."""
+    with ThreadPoolExecutor(64) as pool:
+        s = probe(pool)
+    nodes = {}
+    for n in NODES:
+        ips = {f"{PREFIX}.{10 + n}", f"{PREFIX}.{50 + n}"}
+        nodes[str(n)] = {"wired": s["wired"][n], "wifi": s["wifi"][n],
+                         "ray": s["ray"] is not None and bool(ips & s["ray"]),
+                         "out": n in OUT}
+    json.dump({"at": s["at"].isoformat(timespec="seconds"), "ray_running": s["ray"] is not None,
+               "nodes": nodes}, sys.stdout)
+    print()
+    return 0
+
+
 def live() -> int:
     fd = sys.stdin.fileno()
     old = termios.tcgetattr(fd)
@@ -185,4 +202,6 @@ def live() -> int:
 
 
 if __name__ == "__main__":
+    if "--json" in sys.argv:
+        sys.exit(as_json())
     sys.exit(once() if "--once" in sys.argv or not sys.stdin.isatty() else live())

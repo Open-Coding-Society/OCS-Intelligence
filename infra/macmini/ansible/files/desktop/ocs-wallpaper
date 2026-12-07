@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""ocs-wallpaper: the mastermac's (#0) desktop wallpaper, drawn from the live cluster.
+
+The Mac mini cluster as a star: one switch, so every node is one hop from the head. #0 sits
+in the middle, #1-#N on a ring. With a probe from `ocs-fleet --json`:
+  filled lavender   node answers on the LAN (a small dot inside: on the wired link)
+  green, glowing    node has joined the Ray cluster
+  red outline       node hasn't answered on either link for two probes in a row
+  dashed grey       out of use
+Spokes run from the head to every node that answers. The caption shows the count and time.
+
+    ocs-wallpaper                    # probe, redraw the live wallpaper if anything changed,
+                                     # and send a desktop notification for nodes that dropped or came back
+    ocs-wallpaper --static OUT.svg   # the no-data version (every node as "up"), kept in the repo
+    ocs-wallpaper --from FILE.json OUT.svg
+
+The live file is ~/.local/share/ocs/cluster-wallpaper.svg; GNOME watches it and repaints when
+it's replaced. A user timer runs this every minute (ocs-wallpaper.timer). Stdlib only.
+Managed by Ansible (infra/macmini/ansible/tasks/desktop_look.yml).
+"""
+import json
+import math
+import os
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+W, H = 1920, 1080           # the room monitor's mode
+CX, CY = 1310, 520          # ring centre, right of middle: windows usually sit left
+R = 300                     # worker ring
+
+# Catppuccin Mocha
+CRUST, MANTLE, BASE = "#11111b", "#181825", "#1e1e2e"
+SURFACE0, SURFACE1, OVERLAY0 = "#313244", "#45475a", "#6c7086"
+TEXT, SUBTEXT0 = "#cdd6f4", "#a6adc8"
+PEACH, LAVENDER, MAUVE, GREEN, RED = "#fab387", "#b4befe", "#cba6f7", "#a6e3a1", "#f38ba8"
+
+LIVE = Path.home() / ".local/share/ocs/cluster-wallpaper.svg"
+STATE = Path.home() / ".cache/ocs-wallpaper.json"
+
+
+def static_state(ring: int = 30, out: tuple[int, ...] = (29, 30)) -> dict:
+    """No probe: every node in use drawn as up, none in Ray."""
+    return {"static": True, "ray_running": False,
+            "nodes": {str(n): {"wired": None, "wifi": 1.0, "ray": False, "out": n in out}
+                      for n in range(ring + 1)}}
+
+
+def svg(state: dict) -> str:
+    nodes = {int(k): v for k, v in state["nodes"].items()}
+    ring = max(nodes)
+    static = state.get("static", False)
+
+    def pos(i: int, r: float) -> tuple[float, float]:
+        """Node i (1-based) on a circle of radius r, from 12 o'clock, clockwise."""
+        a = -math.pi / 2 + 2 * math.pi * (i - 1) / ring
+        return CX + r * math.cos(a), CY + r * math.sin(a)
+
+    def up(v: dict) -> bool:
+        return v["wired"] is not None or v["wifi"] is not None
+
+    p: list[str] = []
+    add = p.append
+    add(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">')
+    add("<defs>")
+    add(f'<radialGradient id="bg" cx="{CX / W:.3f}" cy="{CY / H:.3f}" r="0.75">'
+        f'<stop offset="0" stop-color="{BASE}"/><stop offset="0.55" stop-color="{MANTLE}"/>'
+        f'<stop offset="1" stop-color="{CRUST}"/></radialGradient>')
+    add(f'<radialGradient id="glow"><stop offset="0" stop-color="{PEACH}" stop-opacity="0.55"/>'
+        f'<stop offset="0.35" stop-color="{PEACH}" stop-opacity="0.16"/>'
+        f'<stop offset="1" stop-color="{PEACH}" stop-opacity="0"/></radialGradient>')
+    add(f'<radialGradient id="halo"><stop offset="0" stop-color="{MAUVE}" stop-opacity="0.10"/>'
+        f'<stop offset="1" stop-color="{MAUVE}" stop-opacity="0"/></radialGradient>')
+    add(f'<radialGradient id="raydot"><stop offset="0" stop-color="{GREEN}" stop-opacity="0.45"/>'
+        f'<stop offset="1" stop-color="{GREEN}" stop-opacity="0"/></radialGradient>')
+    add(f'<radialGradient id="spoke" gradientUnits="userSpaceOnUse" cx="{CX}" cy="{CY}" r="{R}">'
+        f'<stop offset="0" stop-color="{PEACH}" stop-opacity="0.55"/>'
+        f'<stop offset="1" stop-color="{LAVENDER}" stop-opacity="0.10"/></radialGradient>')
+    add(f'<pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse">'
+        f'<circle cx="16" cy="16" r="1" fill="{SURFACE0}"/></pattern>')
+    add("</defs>")
+
+    add(f'<rect width="{W}" height="{H}" fill="url(#bg)"/>')
+    add(f'<rect width="{W}" height="{H}" fill="url(#dots)" opacity="0.55"/>')
+    add(f'<circle cx="{CX}" cy="{CY}" r="{R * 1.9:.0f}" fill="url(#halo)"/>')
+    add(f'<circle cx="{CX}" cy="{CY}" r="{R}" fill="none" stroke="{SURFACE1}" stroke-width="1" opacity="0.7"/>')
+    add(f'<circle cx="{CX}" cy="{CY}" r="{R + 70}" fill="none" stroke="{SURFACE0}" stroke-width="1" '
+        f'stroke-dasharray="2 10" opacity="0.9"/>')
+    add(f'<circle cx="{CX}" cy="{CY}" r="{R * 0.42:.0f}" fill="none" stroke="{SURFACE0}" stroke-width="1" opacity="0.8"/>')
+
+    workers = [i for i in range(1, ring + 1)]
+    for i in workers:                                   # spokes to every node that answers
+        v = nodes[i]
+        if v["out"] or not up(v):
+            continue
+        x, y = pos(i, R - 12)
+        stroke = GREEN if v["ray"] else "url(#spoke)"
+        op = ' stroke-opacity="0.45"' if v["ray"] else ""
+        add(f'<line x1="{CX}" y1="{CY}" x2="{x:.1f}" y2="{y:.1f}" stroke="{stroke}"{op} stroke-width="1.2"/>')
+
+    for i in workers:
+        v = nodes[i]
+        x, y = pos(i, R)
+        lx, ly = pos(i, R + 34)
+        if v["out"]:
+            add(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="7" fill="{CRUST}" stroke="{OVERLAY0}" '
+                f'stroke-width="1.5" stroke-dasharray="3 3"/>')
+            col, op = OVERLAY0, 0.6
+        elif not up(v):
+            add(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="7" fill="{CRUST}" stroke="{RED}" stroke-width="2"/>')
+            col, op = RED, 0.9
+        else:
+            fill = GREEN if v["ray"] else LAVENDER
+            if v["ray"]:
+                add(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="20" fill="url(#raydot)"/>')
+            add(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="{fill}" opacity="0.12"/>')
+            add(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="6.5" fill="{fill}"/>')
+            if v["wired"] is not None:
+                add(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2" fill="{BASE}"/>')
+            col, op = SUBTEXT0, 0.75
+        add(f'<text x="{lx:.1f}" y="{ly + 4:.1f}" text-anchor="middle" font-family="JetBrains Mono" '
+            f'font-size="12" fill="{col}" opacity="{op}">{i:02d}</text>')
+
+    # the head
+    add(f'<circle cx="{CX}" cy="{CY}" r="90" fill="url(#glow)"/>')
+    add(f'<circle cx="{CX}" cy="{CY}" r="26" fill="{BASE}" stroke="{PEACH}" stroke-width="2.5"/>')
+    add(f'<circle cx="{CX}" cy="{CY}" r="15" fill="{PEACH}"/>')
+    add(f'<rect x="{CX - 48}" y="{CY + 40}" width="96" height="26" rx="13" fill="{BASE}" '
+        f'stroke="{SURFACE1}" stroke-width="1"/>')
+    add(f'<text x="{CX}" y="{CY + 58}" text-anchor="middle" font-family="JetBrains Mono" font-size="14" '
+        f'font-weight="bold" fill="{PEACH}" letter-spacing="2">#0 HEAD</text>')
+
+    # caption, bottom left
+    in_use = [i for i in workers if not nodes[i]["out"]]
+    n_up = sum(up(nodes[i]) for i in in_use)
+    n_ray = sum(nodes[i]["ray"] for i in in_use)
+    if static:
+        line = f"cluster head · 1 switch · {len(in_use)} workers · ray"
+    else:
+        ray = f"ray {n_ray}" if state.get("ray_running") else "ray off"
+        line = f"cluster head · {n_up}/{len(in_use)} up · {ray} · since {state.get('at', '')[11:16]}"
+    x0, y0 = 120, 900
+    add(f'<rect x="{x0}" y="{y0 - 52}" width="4" height="{120 if not static else 96}" fill="{PEACH}"/>')
+    add(f'<text x="{x0 + 24}" y="{y0 - 26}" font-family="JetBrains Mono" font-size="15" font-weight="bold" '
+        f'fill="{PEACH}" letter-spacing="5">OCS INTELLIGENCE</text>')
+    add(f'<text x="{x0 + 22}" y="{y0 + 16}" font-family="Inter" font-size="40" font-weight="300" '
+        f'fill="{TEXT}" letter-spacing="-0.5">mastermac</text>')
+    add(f'<text x="{x0 + 24}" y="{y0 + 42}" font-family="JetBrains Mono" font-size="13" fill="{OVERLAY0}" '
+        f'letter-spacing="1">{line}</text>')
+    if not static:                                      # legend
+        lx, ly = x0 + 30, y0 + 64
+        for label, draw in (("up", f'fill="{LAVENDER}"'), ("ray", f'fill="{GREEN}"'),
+                            ("down", f'fill="none" stroke="{RED}" stroke-width="1.5"')):
+            add(f'<circle cx="{lx}" cy="{ly - 4}" r="4" {draw}/>')
+            add(f'<text x="{lx + 10}" y="{ly}" font-family="JetBrains Mono" font-size="12" '
+                f'fill="{OVERLAY0}">{label}</text>')
+            lx += 28 + 8 * len(label)
+    add("</svg>")
+    return "\n".join(p) + "\n"
+
+
+def notify(prev: dict, cur: dict) -> None:
+    """Desktop notification when nodes drop off or come back (not on the first run)."""
+    def ups(st: dict) -> set[int]:
+        return {int(k) for k, v in st["nodes"].items()
+                if not v["out"] and (v["wired"] is not None or v["wifi"] is not None)}
+    if not prev or "nodes" not in prev:
+        return
+    gone, back = sorted(ups(prev) - ups(cur)), sorted(ups(cur) - ups(prev))
+    for title, nodes, icon in (("Mac mini down", gone, "network-error"), ("Mac mini back", back, "network-idle")):
+        if nodes:
+            body = ", ".join(f"#{n}" for n in nodes)
+            subprocess.run(["notify-send", "-a", "OCS fleet", "-i", icon, title, body], check=False)
+
+
+def smooth(prev: dict, cur: dict, needed: int = 2) -> dict:
+    """A node counts as down only after `needed` probes in a row without an answer: one
+    missed ping on busy Wi-Fi shouldn't paint it red or send a notification."""
+    misses = {}
+    for k, v in cur["nodes"].items():
+        if v["out"] or v["wired"] is not None or v["wifi"] is not None:
+            continue
+        misses[k] = prev.get("misses", {}).get(k, 0) + 1
+        was = prev.get("nodes", {}).get(k)
+        if misses[k] < needed and was and (was["wired"] is not None or was["wifi"] is not None):
+            v["wired"], v["wifi"] = was["wired"], was["wifi"]      # keep showing it as up for now
+    cur["misses"] = misses
+    return cur
+
+
+def write_atomic(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(text)
+    os.replace(tmp, path)            # GNOME's file monitor sees the swap and repaints
+
+
+def main(argv: list[str]) -> int:
+    if "--static" in argv:
+        out = Path(argv[-1]) if argv[-1].endswith(".svg") else LIVE
+        write_atomic(out, svg(static_state()))
+        return 0
+    if "--from" in argv:
+        state = json.loads(Path(argv[argv.index("--from") + 1]).read_text())
+        write_atomic(Path(argv[-1]), svg(state))
+        return 0
+    r = subprocess.run(["ocs-fleet", "--json"], capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        print(r.stderr, file=sys.stderr)
+        return 1
+    cur = json.loads(r.stdout)
+    try:
+        prev = json.loads(STATE.read_text())
+    except (OSError, ValueError):
+        prev = {}
+    cur = smooth(prev, cur)
+    notify(prev, cur)
+    # Redraw only when something visible changed: up/down, wired, Ray, or the minute shown.
+    def key(st: dict) -> str:
+        return json.dumps({k: [v["wired"] is not None, v["wifi"] is not None, v["ray"], v["out"]]
+                           for k, v in st.get("nodes", {}).items()} | {"ray": st.get("ray_running")},
+                          sort_keys=True)
+    if key(prev) != key(cur) or not LIVE.exists() or "--force" in argv:
+        write_atomic(LIVE, svg(cur))
+    write_atomic(STATE, json.dumps(cur))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

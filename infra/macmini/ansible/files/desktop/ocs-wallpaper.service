@@ -1,0 +1,9 @@
+# Redraw the mastermac's cluster wallpaper from a fleet probe (ocs-wallpaper).
+# Managed by Ansible (infra/macmini/ansible/tasks/desktop_look.yml).
+[Unit]
+Description=OCS cluster wallpaper: probe the fleet, redraw if anything changed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ocs-wallpaper
+Nice=10
