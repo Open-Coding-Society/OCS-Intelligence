@@ -1,0 +1,35 @@
+# Open WebUI on EC2 (decision 0018), signing people in with OCS accounts (decision 0017).
+# Deployed to /opt/ocs-open-webui/compose.yaml; env file /etc/ocs-open-webui/open-webui.env (mode 0600).
+#
+# Host networking so it can reach LiteLLM on 127.0.0.1:4000. HOST=127.0.0.1 keeps it on loopback:
+# only EC2 Nginx reaches it, which is what makes the trusted X-OCS-* headers safe.
+# The slim image has no local embedding or speech models (EC2 is an m5.large with ~13 GB disk free).
+services:
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:v0.11.4-slim
+    container_name: open-webui
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: 2g
+    env_file: /etc/ocs-open-webui/open-webui.env
+    environment:
+      HOST: 127.0.0.1
+      PORT: "3000"
+      WEBUI_URL: https://ai.opencodingsociety.com
+      # Sign-in comes from EC2 Nginx + ocs-webui-auth (webui_auth/main.py).
+      WEBUI_AUTH_TRUSTED_EMAIL_HEADER: X-OCS-Email
+      WEBUI_AUTH_TRUSTED_NAME_HEADER: X-OCS-Name
+      WEBUI_AUTH_TRUSTED_ROLE_HEADER: X-OCS-Role
+      WEBUI_AUTH_TRUSTED_GROUPS_HEADER: X-OCS-Groups
+      WEBUI_AUTH_SIGNOUT_REDIRECT_URL: https://pages.opencodingsociety.com/logout
+      ENABLE_LOGIN_FORM: "false"
+      # Lets LiteLLM count chats per Open WebUI user (decision 0018).
+      ENABLE_FORWARD_USER_INFO_HEADERS: "true"
+      ENABLE_OLLAMA_API: "false"
+    volumes:
+      - /var/lib/ocs-open-webui:/app/backend/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

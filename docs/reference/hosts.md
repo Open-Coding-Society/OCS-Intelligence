@@ -31,6 +31,8 @@ The EC2 loopback ports for LiteLLM and PostgreSQL come from the [key service dep
 | EC2 | `127.0.0.1` | 4000 | LiteLLM key service and operator API | EC2 only |
 | EC2 | `127.0.0.1` | 5433 | PostgreSQL for LiteLLM | EC2 only |
 | EC2 | `127.0.0.1` | 9100 | `ocs-gateway` (admission gateway) | EC2 only (Nginx and LiteLLM) |
+| EC2 | `127.0.0.1` | 9101 | `ocs-webui-auth` (Open WebUI sign-in check, [0017](../decisions/0017-open-webui-sign-in-with-ocs-accounts.md)). Running since 2026-12-07; Nginx doesn't use it yet | EC2 only (Nginx) |
+| EC2 | `127.0.0.1` | 3000 | Open WebUI, planned ([0018](../decisions/0018-ocs-linked-litellm-keys.md)): `/opt/ocs-open-webui/compose.yaml` staged on 2026-12-07, not started | EC2 only (Nginx) |
 | Rig | `0.0.0.0` | 9000 | `ocs-orchestrator` | EC2 and `outbound-only` peers over NetBird ([policies](../architecture/network.md#access-policies)), **and, by inference, anything on the OCS LAN**, other class groups included: `0.0.0.0` bind and `ufw` inactive on 2026-10-22 (not tested from another device). Uses a private allowlist |
 | Rig | `127.0.0.1` | 8081 | `ocs-llama-a` (Worker A, `qwen3.8:27b`, 4 GPUs) | Rig only |
 | Rig | `127.0.0.1` | 8082 | `ocs-llama-b` (Worker B, see [status](../status.md) for the live model) | Rig only |
