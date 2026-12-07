@@ -29,8 +29,9 @@ We chose **option 1**. LiteLLM already does what's needed: a service can make ke
 
 The plan:
 
-- **Key endpoint.** The 0017 sign-in check service (`webui_auth/`) gets `GET` and `POST /account/key` on `ai.opencodingsociety.com`. It checks the OCS cookie with Flask, as for Open WebUI. Then it uses LiteLLM's admin key, which stays on EC2, for two things. `GET` reports whether the student has a key. `POST` makes one, or replaces it and revokes the old key. Keys get `user_id` = OCS uid plus the per-student limits. CORS allows `https://pages.opencodingsociety.com` with credentials.
-- **`pages` profile card** (in the `pages_intelligence` fork). It has a create/regenerate button, shows the new key once with a copy button, and shows the base URL and models.
+- **Key endpoint** (built 2026-12-07, [`webui_auth/keys.py`](../../webui_auth/keys.py)). The 0017 sign-in check service answers `GET /ocs/key` and `POST /ocs/key/regenerate` on `ai.opencodingsociety.com`. It checks the OCS cookie with Flask, as for Open WebUI, and uses LiteLLM's master key, which stays on EC2. `GET` returns the student's key and makes one on the first visit, so nobody has to click anything. It also makes a new key if LiteLLM no longer accepts the stored one, for example after an operator deletes it. `regenerate` revokes the key and makes a new one, and only accepts requests whose `Origin` is the pages site. Keys get `user_id` `ocs:<uid>`, the alias `ocs-<uid>-<UTC time>`, and optional limits (`OCS_KEY_RPM_LIMIT`, `OCS_KEY_MAX_PARALLEL`). CORS allows only `https://pages.opencodingsociety.com`, with credentials.
+- **Stored keys** (changed 2026-12-07; this first said "shown once"). The team wants the key to appear on the profile every time. LiteLLM only keeps hashes, so the service keeps each key in `/var/lib/ocs-webui-auth/keys.db`, readable only by the service. It sits on the same host as LiteLLM's master key, which can make any key anyway. Keys never go into URLs or logs.
+- **`pages` profile card** (in the `pages_intelligence` fork). It shows the key (hidden until revealed) with a copy button, the base URL, the models and a regenerate button, plus a button that opens the chat site.
 - **Open WebUI moves to EC2** under compose, with OCS sign-in (0017). Its model connection goes to LiteLLM on the same host. `ENABLE_FORWARD_USER_INFO_HEADERS` is turned on, so chats are counted per user. Its own API keys are turned off again, leaving one key system with one set of limits.
 - **Keys already handed out by operators** keep working.
 
@@ -38,7 +39,7 @@ The plan:
 
 - Good: one account (OCS) for both the chat site and the API, and no operator step to get a key. Per-student limits and usage work for both.
 - Good: on EC2, Open WebUI listens on `127.0.0.1` next to Nginx, so the trusted headers from 0017 can't be reached from the LAN or NetBird. After the move, the Rig 1 port 3000 firewall ([capture](../../evidence/captures/2026-12-04-open-webui-port-3000-lockdown.md)) and the `gateway-to-rigs` port 3000 rule are no longer needed.
-- Bad / accepted trade-off: LiteLLM and its PostgreSQL stay, and so do their backups and upgrades. A lost key can't be shown again; the student makes a new one.
+- Bad / accepted trade-off: LiteLLM and its PostgreSQL stay, and so do their backups and upgrades. Student keys are stored in readable form on EC2 so the profile can show them; whoever holds root on EC2 can read them, as they can already read the LiteLLM master key.
 - Bad: EC2 is an m5.large (2 vCPU, 8 GB) that already runs Nginx, LiteLLM, PostgreSQL and the gateway. Open WebUI's document (RAG) embedding runs on the CPU. Check the memory headroom before the move. If it's tight, turn RAG down or move to a larger instance.
 - Follow-up work: per-student limit values; the key endpoint and its tests; the profile card; Open WebUI on EC2 (compose, copy the volume, cut Nginx over); the student docs ([api-keys](../operations/api-keys.md)).
 

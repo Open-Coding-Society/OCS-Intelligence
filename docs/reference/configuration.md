@@ -45,7 +45,7 @@ The gateway requires distinct, non-placeholder credentials on its enabled hops. 
 
 What the lane numbers mean in practice: [gateway capacity](../architecture/gateway.md#capacity-what-survive-concurrent-requests-actually-means).
 
-## Open WebUI sign-in check (EC2, `/etc/ocs-webui-auth/webui-auth.env`)
+## Open WebUI sign-in check and student keys (EC2, `/etc/ocs-webui-auth/webui-auth.env`)
 
 Read by [`webui_auth/main.py`](../../webui_auth/main.py). Template: [`infra/ec2/webui-auth.env.template`](../../infra/ec2/webui-auth.env.template). Why it exists: [0017](../decisions/0017-open-webui-sign-in-with-ocs-accounts.md).
 
@@ -59,6 +59,14 @@ Read by [`webui_auth/main.py`](../../webui_auth/main.py). Template: [`infra/ec2/
 | `OCS_CACHE_SECONDS` | `60` | How long an answer is reused per token. Also the longest an OCS logout takes to reach Open WebUI |
 | `OCS_CACHE_MAX_ENTRIES` | `5000` | Cached tokens kept, oldest dropped first |
 | `OCS_TIMEOUT_SECONDS` | `5` | Timeout for the Flask call |
+| `LITELLM_MASTER_KEY` | — (required for keys) | LiteLLM master key, in the separate root-only `/etc/ocs-webui-auth/litellm.env` (copied from `/etc/ocs-key-service/.env`) |
+| `OCS_LITELLM_URL` | `http://127.0.0.1:4000` | LiteLLM, used to make, check and revoke student keys |
+| `OCS_KEY_DB` | `/var/lib/ocs-webui-auth/keys.db` | Each student's key, so the profile can show it again ([0018](../decisions/0018-ocs-linked-litellm-keys.md)) |
+| `OCS_PAGES_ORIGINS` | `https://pages.opencodingsociety.com` | Comma-separated origins allowed to call `/ocs/key` with the OCS cookie (CORS), and to regenerate |
+| `OCS_PUBLIC_API_URL` | `https://ai.opencodingsociety.com/v1` | Base URL shown with the key |
+| `OCS_CHAT_URL` | `https://ai.opencodingsociety.com/` | Chat site link shown with the key |
+| `OCS_KEY_RPM_LIMIT` | `0` | Requests per minute for each new key. 0 means no limit |
+| `OCS_KEY_MAX_PARALLEL` | `0` | Requests at once for each new key. 0 means no limit |
 
 ## Orchestrator (rig, `/etc/ocs-orchestrator/orchestrator.env`)
 
