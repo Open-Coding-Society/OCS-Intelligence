@@ -34,7 +34,7 @@ Small, and the three tasks build on them.
 | Item | Done when | Source |
 |---|---|---|
 | CI | A GitHub Actions workflow runs `uv run pytest -q` and `python3 scripts/check_docs.py` on every push | Audit D1 |
-| Open WebUI under management | A unit (or compose file) with a restart policy in `infra/`, deployed, plus an uptime check that alerts | Audit M1 |
+| Open WebUI under management | A unit (or compose file) with a restart policy in `infra/`, deployed, plus an uptime check that alerts | Audit M1. Compose file and restart policy done 2026-12-07 ([ops](../operations/open-webui.md)); no uptime alert (team: not needed for now) |
 | Fail-closed auth | An empty key list rejects every request on both tiers; keys compared with `hmac.compare_digest`; tests for both | Audit S1, S4 |
 
 ### Task 1: orchestrator (from the Mac minis)
@@ -42,7 +42,7 @@ Small, and the three tasks build on them.
 | Item | Done when | Source |
 |---|---|---|
 | Mac mini host | The orchestrator runs on the Mac minis, with a decision record on why (vs. a rig or EC2) and what happens when that host fails. Starting point: the team's [Mac mini cluster guide](../../evidence/sprint5/macmini_golden_master_cluster_guide.md). So far: all flashed, most on power ([status](../status.md)) | Meeting §4.3 |
-| One provider for both rigs | One API in front of both rigs. Open WebUI uses one connection, Rig 2 goes through the wait line, and the `rigs-to-rigs` NetBird rule is removed | [Sprint 4 carry-over](../../evidence/sprint4/2026-10-15-inference-on-both-rigs.md#open-items), [0009](../decisions/0009-rig2-moe-behind-open-webui.md) |
+| One provider for both rigs | One API in front of both rigs. Open WebUI uses one connection, Rig 2 goes through the wait line, and the `rigs-to-rigs` NetBird rule is removed (done 2026-12-08: one connection to LiteLLM, `rigs-to-rigs` removed) | [Sprint 4 carry-over](../../evidence/sprint4/2026-10-15-inference-on-both-rigs.md#open-items), [0009](../decisions/0009-rig2-moe-behind-open-webui.md) |
 | Scheduling | Requests go to the healthy, capable, least-busy worker, with separate priorities for interactive chat and long jobs (grading, later) | Meeting §4.1, deck slides 07–08 |
 | Health checks and failover | The orchestrator drops an unhealthy model or rig and sends eligible requests elsewhere. A model-down drill and a rig-down drill each pass once and are written up | Meeting §5 |
 | Streaming counted correctly | A streamed request holds its slot until the stream ends, with a test | Audit C1 |

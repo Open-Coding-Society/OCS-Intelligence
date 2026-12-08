@@ -67,7 +67,7 @@ Read by [`webui_auth/main.py`](../../webui_auth/main.py). Template: [`infra/ec2/
 | `OCS_PUBLIC_API_URL` | `https://ai.opencodingsociety.com/v1` | Base URL shown with the key |
 | `OCS_CHAT_URL` | `https://ai.opencodingsociety.com/` | Chat site link shown with the key |
 | `OCS_KEY_RPM_LIMIT` | `0` | Requests per minute for each new key. 0 means no limit |
-| `OCS_KEY_MAX_PARALLEL` | `0` | Requests at once for each new key. 0 means no limit |
+| `OCS_KEY_MAX_PARALLEL` | `0` (EC2: `2` since 2026-12-08) | Requests at once for each new key. 0 means no limit |
 
 ## Orchestrator (rig, `/etc/ocs-orchestrator/orchestrator.env`)
 

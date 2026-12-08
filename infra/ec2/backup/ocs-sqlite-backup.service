@@ -1,0 +1,8 @@
+[Unit]
+Description=OCS Intelligence: nightly copies of the Open WebUI and student key SQLite databases
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ocs-sqlite-backup.sh
+Nice=10
+IOSchedulingClass=idle

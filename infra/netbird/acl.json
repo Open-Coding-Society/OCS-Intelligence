@@ -29,7 +29,7 @@
   "policies": [
     {
       "name": "gateway-to-rigs",
-      "description": "EC2 admission gateway -> rig orchestrator (9000) and Open WebUI (3000)",
+      "description": "EC2 admission gateway -> rig orchestrators (9000)",
       "sources": [
         "ocs-gateway"
       ],
@@ -38,23 +38,9 @@
       ],
       "protocol": "tcp",
       "ports": [
-        "9000",
-        "3000"
+        "9000"
       ],
       "bidirectional": false
-    },
-    {
-      "name": "rigs-to-rigs",
-      "description": "TEMPORARY: GPU rigs can reach each other both ways (Open WebUI on Rig 1 calling a model on Rig 2). Remove once a router (Mac Mini or EC2) sits between the rigs.",
-      "sources": [
-        "ocs-rigs"
-      ],
-      "destinations": [
-        "ocs-rigs"
-      ],
-      "protocol": "all",
-      "ports": null,
-      "bidirectional": true
     },
     {
       "name": "outbound-only-to-infra",

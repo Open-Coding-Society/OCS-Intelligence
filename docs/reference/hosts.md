@@ -13,7 +13,7 @@ The single place for machine names, addresses, ports, on-disk paths, and service
 |---|---|---|---|---|---|
 | EC2 gateway | `100.75.172.167` | — | `ip-172-31-42-43` | Public TLS entry point, admission gateway, key service, Open WebUI | Ubuntu 24.04, AWS m5.large (`i-0d65a8dac0bf08ed8`, us-west-2b); root disk 75 GB gp3 `vol-0f97ec1bf53065f7b` since 2026-12-08 ([evidence](../../evidence/captures/2026-12-08-ec2-disk-grow.md)) |
 | GL.iNet Flint 2 (router) | — | `192.168.8.1` | — | OCS LAN router, DHCP `.100`–`.249`, Wi-Fi `OCS_Intel`. Admin web UI and SSH `root`, password `FLINT_ADMIN_PASSWORD` ([network](../architecture/network.md#dhcp-on-the-flint)) | GL-MT6000, firmware 4.9.0 (OpenWrt) |
-| GPU rig (Rig 1) | `100.75.123.203` | `192.168.8.112` | `ocs-intelligence-rig` | llama.cpp workers, orchestrator, Open WebUI | Ubuntu 24.04.4, ASUS B250 Mining Expert, 8 × GTX 1070 ([hardware](../architecture/hardware.md)) |
+| GPU rig (Rig 1) | `100.75.123.203` | `192.168.8.112` | `ocs-intelligence-rig` | llama.cpp workers, orchestrator | Ubuntu 24.04.4, ASUS B250 Mining Expert, 8 × GTX 1070 ([hardware](../architecture/hardware.md)) |
 | GPU rig (Rig 2) | `100.75.127.192` | `192.168.8.213` | `ocs-intelligence-rig2` | One llama.cpp worker (`qwen3.6:35b-a3b`), orchestrator | Ubuntu 24.04.3, Python 3.12.3, ASUS B250 Mining Expert, 1 × GTX 1080 Ti + 8 × GTX 1070 ([hardware](../architecture/hardware.md)) |
 | Mac mini 25 ("silver", first set up) | `100.75.4.11` | `192.168.8.75` Wi-Fi, `192.168.8.35` wired (DHCP reservations) | `ocs-intelligence-macmini-25` | Reference node for the Ansible baseline ([setup](../operations/set-up-mac-minis.md)) | Ubuntu 26.04.1, `Macmini7,1`, i5-4278U, 16 GB |
 | Mac mini 27 | `100.75.182.79` | `192.168.8.77` Wi-Fi, `192.168.8.37` wired (DHCP reservations) | `ocs-intelligence-macmini-27` | Set up by the FIX stick ([setup](../operations/set-up-mac-minis.md)) | Ubuntu 26.04.1, `Macmini7,1` |
@@ -36,8 +36,7 @@ The EC2 loopback ports for LiteLLM and PostgreSQL come from the [key service dep
 | Rig | `0.0.0.0` | 9000 | `ocs-orchestrator` | EC2 and `outbound-only` peers over NetBird ([policies](../architecture/network.md#access-policies)), **and, by inference, anything on the OCS LAN**, other class groups included: `0.0.0.0` bind and `ufw` inactive on 2026-10-22 (not tested from another device). Uses a private allowlist |
 | Rig | `127.0.0.1` | 8081 | `ocs-llama-a` (Worker A, `qwen3.8:27b`, 4 GPUs) | Rig only |
 | Rig | `127.0.0.1` | 8082 | `ocs-llama-b` (Worker B, see [status](../status.md) for the live model) | Rig only |
-| Rig | `0.0.0.0`, `[::]` | 3000 | Old Open WebUI (Docker), kept for rollback. Nginx stopped sending traffic to it on 2026-12-07 | **EC2 only**. Since 2026-12-04 `ocs-open-webui-firewall.service` drops new connections from any other IPv4 source (LAN and NetBird alike) and all IPv6 ([evidence](../../evidence/captures/2026-12-04-open-webui-port-3000-lockdown.md), [0017](../decisions/0017-open-webui-sign-in-with-ocs-accounts.md)). The rig itself can still reach it |
-| Rig 2 | `0.0.0.0` | 9000 | `ocs-orchestrator` (one model) | EC2, Rig 1, and `outbound-only` peers over NetBird ([policies](../architecture/network.md#access-policies)), **and anything on the OCS LAN** (same as Rig 1) |
+| Rig 2 | `0.0.0.0` | 9000 | `ocs-orchestrator` (one model) | EC2 and `outbound-only` peers over NetBird (Rig 1 since `rigs-to-rigs` was removed on 2026-12-08: no) ([policies](../architecture/network.md#access-policies)), **and anything on the OCS LAN** (same as Rig 1) |
 | Rig 2 | `127.0.0.1` | 8081 | `ocs-llama` (`qwen3.6:35b-a3b`, GPUs 1–8) | Rig 2 only |
 | Mac mini #0 (`mastermac`, cluster head) | `127.0.0.1` | 9090 | Prometheus: every Mac mini's node exporter, Ray's metrics once a head runs ([`tasks/monitoring.yml`](../../infra/macmini/ansible/tasks/monitoring.yml)). Since 2026-12-08 | #0 only; from a laptop `ssh -L 9090:127.0.0.1:9090 ocs@<#0>` |
 | Mac mini #0 | `127.0.0.1` | 3000 | Grafana 13: home dashboard *OCS Fleet*, *Node Exporter Full*, Ray's dashboards; anonymous Viewer, `admin` for edits. Since 2026-12-08 | #0 only; `ssh -L 3000:127.0.0.1:3000 ocs@<#0>` |
@@ -88,8 +87,7 @@ The EC2 loopback ports for LiteLLM and PostgreSQL come from the [key service dep
 | `/var/lib/ocs-intelligence/` | Worker state dir |
 | `/opt/ocs-orchestrator/` | Orchestrator code + `.venv` (`--system-site-packages`, Ubuntu packages) |
 | `/etc/ocs-orchestrator/orchestrator.env` | Orchestrator env, mode `0600` |
-| Docker container `open-webui` | Started by hand, no compose file. Equivalent `docker run`: [`infra/rig/open-webui.sh`](../../infra/rig/open-webui.sh) |
-| `/usr/local/sbin/ocs-open-webui-firewall.sh`, `ocs-open-webui-firewall.service` | Keeps Open WebUI's port 3000 EC2-only ([`infra/rig/`](../../infra/rig/open-webui-firewall.sh)) |
+| Docker container `open-webui` | **Stopped 2026-12-08** (`--restart=no`); Open WebUI runs on EC2 now. Was started by hand: [`infra/rig/open-webui.sh`](../../infra/rig/open-webui.sh). Its volume is kept as an archive |
 | `/var/lib/docker/volumes/open-webui/_data/webui.db` | Open WebUI's database, including its connection settings (`config` table). Backup from before the Rig 2 connection: `webui.db.bak-20261015` next to it |
 | `/var/lib/ocs-orchestrator/` | Orchestrator state dir |
 

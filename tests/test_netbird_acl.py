@@ -71,7 +71,7 @@ def test_policy_payload_uses_group_ids_and_omits_ports_for_all():
     rule = allp["rules"][0]
     assert rule["sources"] == ["id-outbound-only"] and "ports" not in rule and rule["bidirectional"] is False
     tcp = nb.policy_payload(next(p for p in ACL["policies"] if p["name"] == "gateway-to-rigs"), ids)
-    assert tcp["rules"][0]["ports"] == ["9000", "3000"]
+    assert tcp["rules"][0]["ports"] == ["9000"]
 
 
 def test_macminis_reachable_only_one_way_and_membership_not_compared():

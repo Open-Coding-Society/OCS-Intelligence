@@ -23,12 +23,12 @@ OCS Intelligence is a student-built, OpenAI-compatible coding API at `https://ai
 |---|---|---|
 | `gateway/` | FastAPI admission gateway: auth, per-model wait line, proxy | EC2, `127.0.0.1:9100` |
 | `orchestrator/` | FastAPI router: model → worker, injects worker key | GPU rig, `:9000` |
-| `webui_auth/` | Open WebUI sign-in check: Nginx `auth_request` → Flask `/api/id` → trusted headers ([0017](./docs/decisions/0017-open-webui-sign-in-with-ocs-accounts.md)) | EC2, `127.0.0.1:9101` |
+| `webui_auth/` | Open WebUI sign-in check (Nginx `auth_request` → Flask `/api/id` → trusted headers) and each student's API key for the pages profile (`/ocs/key`) ([0017](./docs/decisions/0017-open-webui-sign-in-with-ocs-accounts.md), [0018](./docs/decisions/0018-ocs-linked-litellm-keys.md)) | EC2, `127.0.0.1:9101` |
 | `infra/ec2/`, `infra/rig/`, `infra/rig2/` | systemd units, env templates, Nginx site | copied to each host by hand |
 | `infra/macmini/` | Mac mini autoinstall ISO builder ([guide](./docs/operations/flash-mac-minis.md)) | operator's laptop |
 | `infra/netbird/` | NetBird access policies (`acl.json`, `apply.py`) and the client container | the NetBird account, via its API |
 | `benchmark/` | Speed benchmark + Pareto chart against the public API | your machine |
-| `scripts/` | `demo.py` (live walkthrough), `request.sh`, `check_docs.py`, `build_playbook.py`, `visuals/` (rig sheets + pipeline diagram → `docs/visuals/`) | your machine |
+| `scripts/` | `demo.py` (live walkthrough), `ocs_ai_check.py` (end-to-end OCS AI check as a real account), `request.sh`, `check_docs.py`, `build_playbook.py`, `visuals/` (rig sheets + pipeline diagram → `docs/visuals/`) | your machine |
 | `tests/` | Offline tests (no network, no GPU) | your machine |
 | `docs/` | Documentation | — |
 | `evidence/` | Dated, append-only proof: captures, results, weekly reports | — |

@@ -1,0 +1,9 @@
+[Unit]
+Description=OCS Intelligence: SQLite copies at 07:30 UTC, before the 08:00 UTC EBS snapshot
+
+[Timer]
+OnCalendar=*-*-* 07:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -29,6 +29,9 @@ Who gets in: any OCS account except guests (Flask `limited`). Open WebUI admin i
 
 ## Check that it works
 
+The full check, signed in as the test account in `.env` (`OCS_TEST_UID`, `OCS_TEST_PASSWORD`): `python3 scripts/ocs_ai_check.py`. It covers sign-in, the chat site, the models, the profile key, a chat on every model through the public API, and logout. Add `--no-chat` to skip the GPU calls.
+
+
 ```bash
 curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' -H 'Accept: text/html' https://ai.opencodingsociety.com/   # 302 to pages login
 curl -s -w ' %{http_code}\n' https://ai.opencodingsociety.com/ocs/key                                            # {"error":...} 401
@@ -76,18 +79,17 @@ Both routes need root SSH to EC2 over NetBird.
 
 - They're made automatically on the first visit to `/profile`. The alias is `ocs-<uid>-<UTC time>` and the LiteLLM `user_id` is `ocs:<uid>`, so they show up in the LiteLLM admin site ([key operations](./api-keys.md)).
 - To revoke one student's key, delete it in LiteLLM. Their next profile visit makes a new one. To block a student, block them in Flask: a guest or deactivated account gets no key and no chat.
-- Optional per-key limits: set `OCS_KEY_RPM_LIMIT` / `OCS_KEY_MAX_PARALLEL` and restart. They apply to keys made after that.
+- Per-key limits: since 2026-12-08 every profile key may run **2 requests at once** (`OCS_KEY_MAX_PARALLEL=2`), so one student's agent can't fill the gateway's wait line. There's no requests-per-minute cap. A change applies to keys made after it. Apply it to existing keys with LiteLLM `POST /key/update` (`{"key": …, "max_parallel_requests": N}`) for each key in `keys.db`.
 
-## Roll back to Rig 1's Open WebUI
+## Roll back
 
-The old container on Rig 1 still runs, unchanged since 2026-12-07, with only EC2 allowed to reach its port 3000. To send `/` back to it:
-
-```bash
-cp -a /etc/nginx/sites-available/llm-relay.bak-20261207 /etc/nginx/sites-available/llm-relay && nginx -t && systemctl reload nginx
-```
-
-That file is from before OCS sign-in, so it also drops the sign-in check and `/ocs/` (the profile card then shows "could not be reached"). Prefer fixing forward.
+There's no Rig 1 fallback any more: the old Open WebUI there was stopped on 2026-12-08 (its volume `open-webui` is kept as an archive), and NetBird no longer lets EC2 reach Rig 1's port 3000. To undo a bad change on EC2, restore from [the backups](#back-up): the nightly SQLite copies for the data, or a daily EBS snapshot for the whole disk. The Nginx site before OCS sign-in is still at `/etc/nginx/sites-available/llm-relay.bak-20261207`, for reference.
 
 ## Back up
 
-`/var/lib/ocs-open-webui` (without `cache/`) and `/var/lib/ocs-webui-auth/keys.db` aren't covered by the key service backup yet. Until they are, take the `tar` above before any change. The EC2 root disk can also be snapshotted in AWS ([example](../../evidence/captures/2026-12-08-ec2-disk-grow.md)).
+Two layers, since 2026-12-08 ([evidence](../../evidence/captures/2026-12-08-backups-and-rig-cleanup.md)):
+
+- **Nightly SQLite copies, 07:30 UTC** (`ocs-sqlite-backup.timer`, [`infra/ec2/backup/`](../../infra/ec2/backup/)): Open WebUI's `webui.db`, its vector store and `keys.db`, copied live with SQLite's backup API and gzipped, plus Open WebUI's uploaded files. They go to `/var/backups/ocs/` (root only) and are kept 7 days. Run one now with `systemctl start ocs-sqlite-backup`.
+- **Daily EBS snapshot, 08:00 UTC, keep 7**: AWS Data Lifecycle Manager policy `policy-0f4a4a6f541f32da1` ([`infra/aws/dlm-ec2-root-daily.json`](../../infra/aws/dlm-ec2-root-daily.json)) snapshots every volume tagged `ocs-backup=daily`, which is the EC2 root disk. That carries the SQLite copies off the machine, along with LiteLLM's PostgreSQL, the configs and the secrets.
+
+To restore one database: stop its service (`docker compose stop` in `/opt/ocs-open-webui`, or `systemctl stop ocs-webui-auth`), `gunzip -c /var/backups/ocs/<name>-<date>.db.gz > <path>`, and start it again. To restore everything: in AWS, make a volume from a snapshot and swap it in as the root volume (the instance has to be stopped).

@@ -7,7 +7,7 @@ last_verified: 2026-12-04
 
 # 0017. Open WebUI signs people in with their OCS account (Nginx check + trusted headers)
 
-> **Update 2026-12-04:** [0018](./0018-ocs-linked-litellm-keys.md) moves Open WebUI to EC2 (bound to `127.0.0.1`, so the Rig 1 port 3000 firewall is no longer the safeguard) and turns its own API keys off. The `sk-` API-key bypass below then only matters until that happens.
+> **Update 2026-12-04:** [0018](./0018-ocs-linked-litellm-keys.md) moves Open WebUI to EC2 (bound to `127.0.0.1`, so the Rig 1 port 3000 firewall is no longer the safeguard) and turns its own API keys off. The `sk-` API-key bypass below then only matters until that happens. Done 2026-12-07/08: Open WebUI listens on EC2's loopback, so the Rig 1 port 3000 firewall was removed on 2026-12-08 together with the old container.
 
 ## Context
 
