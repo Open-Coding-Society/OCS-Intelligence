@@ -1,0 +1,13 @@
+# Keep #0's lock screen lit (ocs-lockscreen-keepalive). Managed by Ansible (tasks/desktop_look.yml).
+[Unit]
+Description=OCS: keep the lock screen visible on the room monitor while locked
+After=systemd-logind.service
+
+[Service]
+ExecStart=/usr/local/sbin/ocs-lockscreen-keepalive
+Restart=always
+RestartSec=5
+Nice=10
+
+[Install]
+WantedBy=graphical.target

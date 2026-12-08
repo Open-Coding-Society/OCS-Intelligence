@@ -58,6 +58,7 @@ Start here. Every doc in the repo is linked from this page, either directly or t
 | [Deploy the rig](./operations/deploy-rig.md) | CUDA, llama.cpp, workers, orchestrator |
 | [Deploy EC2](./operations/deploy-ec2.md) | Admission gateway and Nginx |
 | [Student API keys](./operations/api-keys.md) | Issue, preserve, and replace keys, inspect usage, and restore backups |
+| [Open WebUI and OCS sign-in](./operations/open-webui.md) | The chat site on EC2: check, update, admin access when sign-in breaks, roll back, student keys on the profile |
 | [Flash the Mac minis](./operations/flash-mac-minis.md) | Ubuntu Server on the Mac minis from autoinstall USB sticks |
 | [Set up the Mac minis](./operations/set-up-mac-minis.md) | After flashing: FIX stick (name, network), then Ansible (Wi-Fi, NetBird, Python, Ray) |
 | [Tune Rig 1 speed](./operations/tune-rig1-speed.md) | Measure and tune the workers' llama.cpp settings using the GGUFs already on the rig |

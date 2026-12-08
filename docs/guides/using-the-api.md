@@ -9,7 +9,7 @@ Call OCS Intelligence from curl or Python. The full list of endpoints and errors
 
 ## Before you start
 
-Ask an operator for an individual API key and put it in a local `.env` (gitignored). The old shared key was revoked at the December 2 cutover.
+Get your personal API key from your OCS profile: sign in at [pages.opencodingsociety.com](https://pages.opencodingsociety.com/profile), open **Profile**, and find the **OCS AI** card. The key is made for you the first time you open it. Select **Show** or **Copy key**, and put it in a local `.env` (gitignored). **Make a new key** replaces it, and the old key stops working. The same card has **Open OCS AI chat** for the browser chat at [ai.opencodingsociety.com](https://ai.opencodingsociety.com), which uses the same OCS sign-in. Guest accounts don't get a key. Keys an operator handed out before December 8 still work. The old shared key was revoked at the December 2 cutover.
 
 ```bash
 cp .env.example .env      # then set OCS_API_KEY

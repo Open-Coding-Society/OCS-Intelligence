@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""ocs-lockscreen-keepalive: keep the mastermac's (#0) lock screen lit on the room monitor.
+
+GNOME fades a locked session to black and powers the monitor off until it sees input
+(gnome-shell's screenShield, then gnome-settings-daemon blanks again 30 s after each wake).
+The team wants the lock screen, with the live cluster map and clock, visible (2026-12-08).
+So while logind says the monitor's session is locked (LockedHint), this nudges a virtual
+mouse 1 px and back every NUDGE_EVERY seconds. Only while locked: an unlocked desktop is
+never touched, so the idle lock (ocs-idle-lock) still measures real idleness. Unlocking still
+needs the password. Runs as root (it needs /dev/uinput); python3-evdev.
+Managed by Ansible (infra/macmini/ansible/tasks/desktop_look.yml).
+"""
+import subprocess
+import time
+
+from evdev import UInput, ecodes as e
+
+USER = "ocs"
+POLL = 5            # seconds between lock checks
+NUDGE_EVERY = 20    # under gnome-settings-daemon's 30 s blank
+
+
+def locked() -> bool:
+    """Is USER's graphical session on seat0 locked?"""
+    out = subprocess.run(["loginctl", "list-sessions", "--no-legend"],
+                         capture_output=True, text=True).stdout
+    for line in out.splitlines():
+        f = line.split()
+        if len(f) >= 4 and f[2] == USER and f[3] == "seat0":
+            hint = subprocess.run(["loginctl", "show-session", f[0], "-p", "LockedHint", "--value"],
+                                  capture_output=True, text=True).stdout.strip()
+            return hint == "yes"
+    return False
+
+
+def main() -> None:
+    cap = {e.EV_REL: [e.REL_X, e.REL_Y], e.EV_KEY: [e.BTN_LEFT]}
+    with UInput(cap, name="ocs-lockscreen-keepalive") as ui:
+        last = 0.0
+        while True:
+            if locked() and time.monotonic() - last >= NUDGE_EVERY:
+                for dx in (1, -1):
+                    ui.write(e.EV_REL, e.REL_X, dx)
+                    ui.syn()
+                    time.sleep(0.05)
+                last = time.monotonic()
+            time.sleep(POLL)
+
+
+if __name__ == "__main__":
+    main()

@@ -2,7 +2,7 @@
 # ocs-idle-lock: lock the mastermac's (#0) screen when nobody has touched it for a while,
 # and right after an automatic login. GNOME's own idle lock can't be used: its idle-delay
 # also blanks the room monitor, so it's pinned to 0 (tasks/desktop.yml). Locked, the monitor
-# stays on and shows the lock screen over the live cluster map.
+# shows the lock screen over the live cluster map, kept lit by ocs-lockscreen-keepalive.
 #   ocs-idle-lock               # lock if idle >= OCS_IDLE_LOCK_SECONDS (default 600); the user timer runs this
 #   ocs-idle-lock --at-login    # lock now, if this session was an automatic login (GDM autologin)
 # Managed by Ansible (infra/macmini/ansible/tasks/desktop_look.yml).

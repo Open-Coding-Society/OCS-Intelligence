@@ -5,7 +5,7 @@ last_verified: 2026-12-03
 
 # Student API keys and usage
 
-All public API callers use a LiteLLM virtual key. See [deployment status](../status.md) for the live configuration.
+All public API callers use a LiteLLM virtual key. Since 2026-12-08, students get theirs automatically on their OCS profile ([how](./open-webui.md#student-keys)). The manual steps below are for keys outside OCS accounts. See [deployment status](../status.md) for the live configuration.
 
 ## Operator access
 

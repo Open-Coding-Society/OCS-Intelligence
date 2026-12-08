@@ -167,10 +167,22 @@
 
 # --- Screen lock: GDM signs ocs in by itself (so the map, cockpit and timers survive a
 # reboot or power cut with nobody there) and the session locks right away; after 10 min idle
-# it locks again. Locked, the monitor stays on (after a ~25 s blank) showing the lock screen.
+# it locks again. Locked, GNOME would turn the monitor off; ocs-lockscreen-keepalive keeps
+# the lock screen (live map, clock) lit.
 - name: Lock right after an automatic login
   become_user: "{{ ocs_desktop_user }}"
   ansible.builtin.copy: {src: desktop/ocs-lock-at-login.desktop, dest: ~/.config/autostart/ocs-lock-at-login.desktop, mode: "0644"}
+
+- name: Lock screen stays lit while locked (GNOME would turn the monitor off; team, 2026-12-08)
+  ansible.builtin.copy: {src: desktop/ocs-lockscreen-keepalive, dest: /usr/local/sbin/ocs-lockscreen-keepalive, mode: "0755"}
+  notify: Restart lock screen keepalive
+
+- name: Its unit
+  ansible.builtin.copy: {src: desktop/ocs-lockscreen-keepalive.service, dest: /etc/systemd/system/ocs-lockscreen-keepalive.service, mode: "0644"}
+  notify: Restart lock screen keepalive
+
+- name: It runs
+  ansible.builtin.systemd_service: {name: ocs-lockscreen-keepalive, enabled: true, state: started, daemon_reload: true}
 
 - name: GDM signs ocs in automatically (team decision 2026-12-08, with the lock above)
   ansible.builtin.lineinfile:
