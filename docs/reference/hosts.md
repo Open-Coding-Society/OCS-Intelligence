@@ -39,7 +39,7 @@ The EC2 loopback ports for LiteLLM and PostgreSQL come from the [key service dep
 | Rig | `0.0.0.0`, `[::]` | 3000 | Old Open WebUI (Docker), kept for rollback. Nginx stopped sending traffic to it on 2026-12-07 | **EC2 only**. Since 2026-12-04 `ocs-open-webui-firewall.service` drops new connections from any other IPv4 source (LAN and NetBird alike) and all IPv6 ([evidence](../../evidence/captures/2026-12-04-open-webui-port-3000-lockdown.md), [0017](../decisions/0017-open-webui-sign-in-with-ocs-accounts.md)). The rig itself can still reach it |
 | Rig 2 | `0.0.0.0` | 9000 | `ocs-orchestrator` (one model) | EC2, Rig 1, and `outbound-only` peers over NetBird ([policies](../architecture/network.md#access-policies)), **and anything on the OCS LAN** (same as Rig 1) |
 | Rig 2 | `127.0.0.1` | 8081 | `ocs-llama` (`qwen3.6:35b-a3b`, GPUs 1–8) | Rig 2 only |
-| Rig 2 | `127.0.0.1` | 8080 | `inferssd-systemd` Docker proxy (container `inferssd-server` binds `127.0.0.1:8080` inside bridge; GPU 0) | Inside `inferssd-systemd` only |
+| Rig 2 | `127.0.0.1` | 8080 | `inferssd-systemd` OpenAI-compatible API (`/v1`, GPU 0) | Rig 2 host and [NetBird SSH tunnels](../guides/netbird-access.md#use-the-rig-2-inferssd-api) |
 
 ## systemd services
 

@@ -1,11 +1,11 @@
 ---
 status: current
-last_verified: 2026-12-03
+last_verified: 2026-12-07
 ---
 
 # Status
 
-Rig 1 and EC2 were checked over NetBird SSH on **2026-11-30** for the [Bonsai cutover](../evidence/captures/2026-11-30-single-gpu-bonsai.md) and [context expansion](../evidence/captures/2026-11-30-bonsai-context-expansion.md). Rig 2 was checked over NetBird SSH on **2026-12-03** for the [`inferssd` inspection](../evidence/captures/2026-12-03-rig2-inferssd-inspection.md) (last full hardware inventory: **2026-10-19**, [evidence](../evidence/captures/2026-10-19-rig2-ninth-gpu-driver-580.md)).
+Rig 1 and EC2 were checked over NetBird SSH on **2026-11-30** for the [Bonsai cutover](../evidence/captures/2026-11-30-single-gpu-bonsai.md) and [context expansion](../evidence/captures/2026-11-30-bonsai-context-expansion.md). Rig 2's InferSSD API and both workers were checked over NetBird SSH on **2026-12-07**. See the [release comparison](../evidence/pending-playbook.md#2026-12-07-rig-2-inferssd-release-comparison) and the [last full hardware inventory](../evidence/captures/2026-10-19-rig2-ninth-gpu-driver-580.md).
 
 **How it works:** [architecture overview](./architecture/overview.md) · **Where things are:** [hosts](./reference/hosts.md), [configuration](./reference/configuration.md), [hardware](./architecture/hardware.md) · **How we got here:** [deployment log](../evidence/captures/2026-09-18-rig1-deployment-log.md) · **What's next:** [roadmap](./project/roadmap.md)
 
@@ -27,7 +27,7 @@ The [public API key cutover](../evidence/captures/2026-12-02-key-service-cutover
 | EC2 Nginx `/v1/` route | ✅ Public model list and chat completions go to LiteLLM. Since 2026-12-07 `/` serves Open WebUI **on EC2**, behind OCS sign-in ([evidence](../evidence/captures/2026-12-07-open-webui-ec2-cutover.md)). |
 | Open WebUI | ✅ On EC2 since 2026-12-07 (`v0.11.4-slim`, compose, `127.0.0.1:3000`). People sign in with their OCS account ([0017](./decisions/0017-open-webui-sign-in-with-ocs-accounts.md)); guests are refused. Its one connection is LiteLLM on `127.0.0.1:4000`, and all three models are listed for every user. Its own API keys are off. The old Rig 1 container still runs but gets no traffic. |
 | Rig 2 worker (`qwen3.6:35b-a3b` MoE, GPUs 1–8, port 8081) | ✅ Running, healthy (checked 2026-12-04). `worker.env` pins the 8 GTX 1070s (`524288` context, `PARALLEL=2`); GPU 0 moved to `inferssd-systemd` ([evidence](../evidence/captures/2026-12-03-rig2-inferssd-inspection.md)). Earlier 9-GPU check measured ~27.7 tok/s ([0009](./decisions/0009-rig2-moe-behind-open-webui.md)) |
-| Rig 2 `inferssd-systemd` (`Qwen3.8-Flash-Next-IQ4_XS`, GPU 0, port 8080) | ✅ Running inside Docker on native InferSSD `261203.454` with one 12,288-token slot and a `q8_0` KV cache (checked 2026-12-04). Serves on container loopback. [Launcher](../infra/rig2/inferssd-start.sh) · [Coding benchmark](../evidence/pending-playbook.md#2026-12-04-rig-2-inferssd-coding-tuning) |
+| Rig 2 `inferssd-systemd` (`Qwen3.8-Flash-Next-IQ4_XS`, GPU 0, port 8080) | ✅ Running inside Docker on native InferSSD `261203.454` with one 12,288-token slot, a `q8_0` KV cache, and reasoning disabled by default for coding. Verified the API from Rig 2 host loopback on 2026-12-07. [Access and reasoning opt-in](./guides/netbird-access.md#use-the-rig-2-inferssd-api) · [Launcher](../infra/rig2/inferssd-start.sh) |
 | Rig 2 orchestrator (`:9000`, one model) | ✅ Routes the Rig 2 model with a private integration credential. Its direct route rejects the revoked shared key. |
 | LiteLLM admin site | ✅ Public HTTPS sign-in with admin-only management. [Operator access](./operations/api-keys.md#operator-access) · [Verification](../evidence/captures/2026-12-03-litellm-admin-site.md) |
 | **Open issue:** Worker A throughput | ⚠️ 8.7 tok/s, *slower* than the 12.5 tok/s baseline. NCCL deferred. See below. |

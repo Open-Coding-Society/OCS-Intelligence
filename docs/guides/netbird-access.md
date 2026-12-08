@@ -43,6 +43,21 @@ URL: https://login.netbird.io/activate?user_code=XXXX-XXXX
 
 Open it and approve. You're logged in for as long as **that** connection stays open.
 
+## Use the Rig 2 InferSSD API
+
+On Rig 2, the API base URL is `http://127.0.0.1:8080/v1`. From WSL with the Docker-based NetBird client, open an authenticated local forward and leave the SSH session running.
+
+```bash
+docker exec -it netbird-client netbird ssh --no-browser \
+  -L 127.0.0.1:18080:127.0.0.1:8080 root@ocs-intelligence-rig2
+```
+
+From another WSL terminal, run `curl -fsS http://127.0.0.1:18080/v1/models`. Use `http://127.0.0.1:18080/v1` as the OpenAI-compatible provider URL in OpenCode. The `id` returned by `/v1/models` is the model ID to configure.
+
+Chat requests default to direct replies for coding. Set `reasoning_effort` to `low`, `medium`, or `xhigh` for harder tasks. Use `none` to explicitly select a direct reply. Higher effort can delay the first visible answer, and reasoning uses part of the request's output token budget.
+
+If NetBird reports that port forwarding is disabled, the Rig 2 SSH server needs local forwarding enabled. See [NetBird SSH access](https://docs.netbird.io/manage/peers/ssh).
+
 ## Avoid re-approving every command
 
 NetBird asks for SSO on **every new SSH connection**, so one-off `ssh host cmd` calls each trigger a prompt. Keep one long-lived session per host instead:

@@ -56,6 +56,17 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
   - A screen lock on #0.
 - **Repo note:** a parallel session's commit (`b71ea37`) swept in the first video render (about 19 MB). `55611d0` removed it, but it stays in public history unless the team rewrites it.
 
+### Inference and models
+
+#### 2026-12-07. Rig 2 InferSSD release comparison
+
+- Two baseline runs on native InferSSD `261203.454` used Qwen3.8 Flash Next IQ4_XS, a 12,288-token context, `q8_0` KV cache, Flash Attention, and prefetch depth 64. Each run passed all three Python AST checks. Median time to first visible token was 38.24 s for a short edit, 94.0 s for a file-context edit, and 33.12 s for the same-conversation follow-up. The follow-ups reused 398 of 433 prompt tokens.
+- Built `261207.551` (`8a454e5`) on WSL for Pascal `sm_61` and the non-AVX Celeron. It passed both coding runs but median decode fell from 1.24 to 0.89 tok/s on the short edit, 1.27 to 0.85 tok/s on the file-context edit, and 1.23 to 0.88 tok/s on the follow-up. Restored `261203.454` and verified streamed generation and both worker health checks. [Upstream release](https://github.com/wici-ai/inferssd/releases/tag/261207.551)
+- On `261203.454`, disabling prefill lookahead increased the file-context read count from roughly 31.0 to 33.7 GiB and increased completion time from 106.9 to 109.6 s. At 768 MiB of host headroom, the same case took 101.1 s to show its first token and 117.3 s to finish. Kept lookahead enabled and 1,024 MiB headroom. Each setting comparison used one complete set of coding cases.
+- Set `LLAMA_ARG_REASONING=off` in the launcher so plain coding requests start with visible output. The request's `chat_template_kwargs.enable_thinking` can override that default. Verified the live process environment, 12,288-token slot, and both worker health checks before saving the launcher. A fresh streamed request with the default settings returned the expected Python function in 82.8 s, with the first visible token at 78.7 s and zero reasoning chunks.
+- Changed the launcher to `serve` and kept the existing Docker port mapping on host loopback. From Rig 2, `/v1/models`, a 12,288-token `/slots` response, and a streamed completion returning `4` passed. Direct requests to port 8080 on the Rig 2 LAN and NetBird addresses failed from the host. WSL independently reached the existing NetBird health endpoint and failed to connect directly to port 8080. [API access](../docs/guides/netbird-access.md#use-the-rig-2-inferssd-api)
+- Installed OpenCode `2.4.5` system-wide on WSL and verified it as the regular user. The coding session was skipped under the 30-minute time limit.
+
 ## Week of 2026-11-30
 
 ### Inference and models
