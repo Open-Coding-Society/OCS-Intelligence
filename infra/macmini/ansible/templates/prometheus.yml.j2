@@ -1,0 +1,28 @@
+# Prometheus on the cluster head ({{ inventory_hostname }}). Managed by Ansible
+# (infra/macmini/ansible/tasks/monitoring.yml, templates/prometheus.yml.j2).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
+
+  # Every Mac mini's node exporter (port 9100), at its DHCP reservation. Each target carries
+  # its machine name as `instance` and its Post-it number as `node`, so series survive the
+  # move from Wi-Fi to wired addresses (ocs_metrics_link) on switch day.
+  - job_name: macminis
+    file_sd_configs:
+      - files: [/etc/prometheus/file_sd/macminis.yml]
+
+  # Ray's metrics agents, found through the service discovery file the Ray head writes.
+  # Ray 2.60 has token auth on; the token is a copy of ocs's ~/.ray/auth_token.
+  - job_name: ray
+{% if ray_token.stat.exists %}
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/ray_auth_token
+{% endif %}
+    file_sd_configs:
+      - files: [/tmp/ray/prom_metrics_service_discovery.json]

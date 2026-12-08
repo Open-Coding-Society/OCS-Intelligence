@@ -93,3 +93,11 @@ ocs_cache_dir: /srv/ocs-cache
 
 # Where the FIX stick's kit lives when the playbook runs on the machine itself.
 ocs_bootstrap_dir: /root/ocs-bootstrap
+
+# SSH public keys allowed to log in as ocs on every Mac mini, besides the laptop key from the
+# install (tasks/ssh_keys.yml, tag ssh_keys). Public keys only.
+ocs_authorized_keys:
+  # the mastermac (#0) as control node, made by tasks/control_node.yml on 2026-12-08
+  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAA2R/Es+ClzOwvK+5gC4mOmclLfkLUhDKR6A0/+l2oH ocs@ocs-intelligence-macmini-0 control node
+# The repo, for control nodes (tasks/control_node.yml).
+ocs_repo_url: https://github.com/Open-Coding-Society/OCS-Intelligence

@@ -35,12 +35,20 @@
     - ansible.builtin.import_tasks: tasks/desktop_look.yml
       when: not (ocs_manage_network | bool)
       tags: desktop
+    - ansible.builtin.import_tasks: tasks/control_node.yml
+      when: ocs_control_node | default(false) | bool
+      tags: control
+    - ansible.builtin.import_tasks: tasks/monitoring.yml
+      when: ocs_monitoring_server | default(false) | bool
+      tags: monitoring
     - ansible.builtin.import_tasks: tasks/wifi_watchdog.yml
       when: ocs_wifi_ssid | length > 0
       tags: [network, watchdog]
     - ansible.builtin.import_tasks: tasks/cache_server.yml
       when: ocs_cache_server | bool
       tags: cache
+    - ansible.builtin.import_tasks: tasks/ssh_keys.yml
+      tags: ssh_keys
     - ansible.builtin.import_tasks: tasks/python.yml
       tags: python
     - ansible.builtin.import_tasks: tasks/netbird.yml
@@ -58,6 +66,12 @@
     - name: Reload chrony sources
       ansible.builtin.command: chronyc reload sources
       changed_when: true
+    - name: Restart prometheus
+      ansible.builtin.systemd_service: {name: prometheus, state: restarted, daemon_reload: true}
+    - name: Reload prometheus
+      ansible.builtin.systemd_service: {name: prometheus, state: reloaded}
+    - name: Restart grafana
+      ansible.builtin.systemd_service: {name: grafana-server, state: restarted, daemon_reload: true}
     - name: Update dconf
       ansible.builtin.command: dconf update
       changed_when: true

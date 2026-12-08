@@ -1,0 +1,173 @@
+# Monitoring on the cluster head: Prometheus (Ubuntu's package) scrapes every Mac mini's node
+# exporter and, once a Ray head runs, Ray's metrics; Grafana (apt.grafana.com) shows them.
+# Both listen on 127.0.0.1 only: Prometheus has no auth, and other class groups share the LAN.
+# From a laptop: ssh -L 3000:127.0.0.1:3000 ocs@<head>, then http://localhost:3000.
+# Blueprint: "GPU exporter -> Prometheus -> Grafana" (docs/project/roadmap.md); the rigs can be
+# added as more scrape jobs later.
+
+# --- Prometheus -----------------------------------------------------------------------------
+- name: Prometheus
+  ansible.builtin.apt: {name: prometheus, state: present, lock_timeout: 1800}
+
+- name: Prometheus listens on localhost only and keeps ocs_prometheus_retention of data
+  ansible.builtin.copy:
+    dest: /etc/default/prometheus
+    content: |
+      # Managed by Ansible (infra/macmini/ansible/tasks/monitoring.yml)
+      ARGS="--web.listen-address=127.0.0.1:9090 --storage.tsdb.retention.time={{ ocs_prometheus_retention }}"
+    mode: "0644"
+  notify: Restart prometheus
+
+- name: Prometheus unit drop-in folder
+  ansible.builtin.file: {path: /etc/systemd/system/prometheus.service.d, state: directory, mode: "0755"}
+
+- name: Prometheus can read Ray's service-discovery file in /tmp/ray (Ubuntu's unit hides /tmp)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/prometheus.service.d/ocs.conf
+    content: |
+      # Managed by Ansible (tasks/monitoring.yml). The Ray head writes
+      # /tmp/ray/prom_metrics_service_discovery.json; a private /tmp would hide it.
+      [Service]
+      PrivateTmp=false
+    mode: "0644"
+  notify: Restart prometheus
+
+- name: Service-discovery folder
+  ansible.builtin.file: {path: /etc/prometheus/file_sd, state: directory, mode: "0755"}
+
+- name: Mac mini targets (labelled by machine name, so the Wi-Fi to wired move keeps the series)
+  ansible.builtin.template:
+    src: prometheus-macminis.yml.j2
+    dest: /etc/prometheus/file_sd/macminis.yml
+    mode: "0644"
+
+- name: Does ocs have a Ray token
+  ansible.builtin.stat: {path: "/home/{{ ocs_desktop_user }}/.ray/auth_token"}
+  register: ray_token
+
+- name: Ray's token for the ray scrape job (Ubuntu's unit can't read /home)
+  ansible.builtin.copy:
+    src: "/home/{{ ocs_desktop_user }}/.ray/auth_token"
+    remote_src: true
+    dest: /etc/prometheus/ray_auth_token
+    owner: root
+    group: prometheus
+    mode: "0640"
+  when: ray_token.stat.exists
+  no_log: true
+
+- name: Prometheus config
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: /etc/prometheus/prometheus.yml
+    mode: "0644"
+    validate: promtool check config %s
+  notify: Reload prometheus
+
+- name: Prometheus starts at boot
+  ansible.builtin.systemd_service: {name: prometheus, enabled: true, state: started, daemon_reload: true}
+
+# --- Grafana --------------------------------------------------------------------------------
+- name: Grafana's apt key
+  ansible.builtin.get_url:
+    url: https://apt.grafana.com/gpg-full.key
+    dest: /etc/apt/keyrings/grafana.asc
+    mode: "0644"
+
+- name: Grafana's apt repository (https, so it bypasses silver's apt cache, like NetBird's)
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/grafana.sources
+    content: |
+      Types: deb
+      URIs: https://apt.grafana.com
+      Suites: stable
+      Components: main
+      Signed-By: /etc/apt/keyrings/grafana.asc
+    mode: "0644"
+
+- name: Grafana
+  ansible.builtin.apt: {name: grafana, state: present, update_cache: true, lock_timeout: 1800}
+
+- name: Grafana settings (localhost, anonymous viewers, embeddable for Ray's dashboard, OCS Fleet as home)
+  ansible.builtin.blockinfile:
+    path: /etc/default/grafana-server
+    marker: "# {mark} OCS (Ansible, tasks/monitoring.yml)"
+    block: |
+      GF_SERVER_HTTP_ADDR=127.0.0.1
+      GF_AUTH_ANONYMOUS_ENABLED=true
+      GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
+      GF_SECURITY_ALLOW_EMBEDDING=true
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/ocs/ocs-fleet.json
+      GF_ANALYTICS_REPORTING_ENABLED=false
+      GF_ANALYTICS_CHECK_FOR_UPDATES=false
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES=false
+      GF_NEWS_NEWS_FEED_ENABLED=false
+  notify: Restart grafana
+
+- name: Grafana unit drop-in folder
+  ansible.builtin.file: {path: /etc/systemd/system/grafana-server.service.d, state: directory, mode: "0755"}
+
+- name: Grafana can read Ray's dashboards in /tmp/ray
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/grafana-server.service.d/ocs.conf
+    content: |
+      # Managed by Ansible (tasks/monitoring.yml): the Ray head writes its dashboards under /tmp/ray.
+      [Service]
+      PrivateTmp=false
+    mode: "0644"
+  notify: Restart grafana
+
+- name: Grafana provisioning (Prometheus data source, dashboard folders)
+  ansible.builtin.copy:
+    src: "monitoring/{{ item.src }}"
+    dest: "/etc/grafana/provisioning/{{ item.dest }}"
+    owner: root
+    group: grafana
+    mode: "0640"
+  loop:
+    - {src: grafana-datasource.yml, dest: datasources/ocs.yml}
+    - {src: grafana-dashboards.yml, dest: dashboards/ocs.yml}
+  notify: Restart grafana
+
+- name: Dashboard folder
+  ansible.builtin.file: {path: /var/lib/grafana/dashboards/ocs, state: directory, owner: grafana, group: grafana, mode: "0755"}
+
+- name: Dashboards (OCS Fleet; Node Exporter Full, Apache-2.0, from rfmoz/grafana-dashboards)
+  ansible.builtin.copy:
+    src: "monitoring/{{ item }}"
+    dest: "/var/lib/grafana/dashboards/ocs/{{ item }}"
+    owner: grafana
+    group: grafana
+    mode: "0644"
+  loop: [ocs-fleet.json, node-exporter-full.json]
+
+- name: Grafana starts at boot
+  ansible.builtin.systemd_service: {name: grafana-server, enabled: true, state: started, daemon_reload: true}
+
+- name: Grafana admin password (from .env; skipped where it isn't set, like on the control node)
+  ansible.builtin.shell: |
+    set -eu
+    want=$(printf %s "$PW" | sha256sum | cut -c1-64)
+    [ "$(cat /var/lib/grafana/.ocs-admin-pw 2>/dev/null)" = "$want" ] && exit 0
+    # first start runs database migrations: minutes on a Mac mini disk
+    for i in $(seq 1 120); do curl -sf -o /dev/null http://127.0.0.1:3000/api/health && break; sleep 5; done
+    grafana cli --homepath /usr/share/grafana --config /etc/grafana/grafana.ini admin reset-admin-password "$PW" >/dev/null
+    echo "$want" > /var/lib/grafana/.ocs-admin-pw && chmod 600 /var/lib/grafana/.ocs-admin-pw
+    echo changed
+  environment: {PW: "{{ ocs_grafana_admin_password }}"}
+  register: grafana_pw
+  changed_when: "'changed' in grafana_pw.stdout"
+  when: ocs_grafana_admin_password | length > 0
+  no_log: true
+
+# --- For the Ray head, when it's started on this machine ----------------------------------------
+- name: Ray head finds Prometheus and Grafana (for `ray start --head` in a shell)
+  ansible.builtin.copy:
+    dest: /etc/profile.d/ocs-ray-head.sh
+    content: |
+      # Managed by Ansible (tasks/monitoring.yml): Ray's dashboard embeds Grafana's panels
+      # and queries Prometheus on this machine.
+      export RAY_PROMETHEUS_HOST=http://127.0.0.1:9090
+      export RAY_GRAFANA_HOST=http://127.0.0.1:3000
+      export RAY_GRAFANA_IFRAME_HOST=http://127.0.0.1:3000
+    mode: "0644"

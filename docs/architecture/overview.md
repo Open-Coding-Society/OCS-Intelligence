@@ -92,5 +92,5 @@ The [Week 0+1 deck](../sources/2026-09-28-week0-1-mentor-deck.md) shows a larger
 | Per-student keys, revocation, and usage | In the [deployment files](../operations/deploy-ec2.md). Quotas are deferred. | [decision 0015](../decisions/0015-student-keys-on-ec2.md) |
 | FastAPI broker with Redis (live state) + RDS (durable state) | Planned (deck slides 07–08, 21) | [roadmap](../project/roadmap.md) |
 | Rig 2 (dev and test) | Worker (`qwen3.6:35b-a3b`) + orchestrator running; a second connection in Open WebUI | [status](../status.md) |
-| Monitoring (Prometheus, GPU exporter, Grafana) | Planned | [roadmap](../project/roadmap.md) |
+| Monitoring (Prometheus, GPU exporter, Grafana) | Prometheus and Grafana on the Mac mini head (#0) for the Mac minis and Ray since 2026-12-08; rigs and GPU exporter planned | [roadmap](../project/roadmap.md) |
 | Model bake-off | Not run | [roadmap](../project/roadmap.md) |

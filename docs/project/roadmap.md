@@ -170,7 +170,7 @@ From blueprint §3. Verified against the code and [status](../status.md) as of 2
 | Broker: FastAPI + Redis (live state) + RDS (durable state) | Deck slides 07–08, 21, 32 | MVP policy: filter healthy → capable → prefer loaded → least busy → queue → log. Would revisit [0005](../decisions/0005-admission-queue-on-ec2.md). |
 | Rig 2 (dev and test) | Deck slides 16–17 | Built and serving `qwen3.6:35b-a3b` through Open WebUI since 2026-10-15 ([status](../status.md), [0009](../decisions/0009-rig2-moe-behind-open-webui.md)) |
 | Worker A throughput fix | [status](../status.md#open-issue-worker-a-is-slower-than-baseline) | `llama-bench`, then NCCL |
-| Monitoring: GPU exporter → Prometheus → Grafana | Blueprint §4, deck slide 35 | llama-server already exposes `/metrics` |
+| Monitoring: GPU exporter → Prometheus → Grafana | Blueprint §4, deck slide 35 | Prometheus and Grafana run on the Mac mini head (#0) since 2026-12-08, for the Mac minis and Ray ([`tasks/monitoring.yml`](../../infra/macmini/ansible/tasks/monitoring.yml)). Still to add: the rigs' GPU exporter and llama-server's `/metrics` (reachable only over NetBird) |
 | R&D: model warming, speculative decoding, quantization levels, YaRN | Deck slide 20 | Each needs a before/after measurement |
 | Label rigs and GPUs, physical subgroups | Deck slide 33 | The 7-vs-8 card question was settled in [Sprint 3](../../evidence/sprint3/2026-09-28-resolving-both-rigs.md): Rig 1 runs 8 |
 | Week 0 and Week 1 (Sprint 1) playbooks | Deck slide 33 | In progress: two in [`evidence/sprint1/`](../../evidence/evidence.md) |

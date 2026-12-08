@@ -39,7 +39,7 @@ picture-options='zoom'
 primary-color='#11111b'
 
 [org/gnome/shell]
-favorite-apps=['com.mitchellh.ghostty.desktop', 'ocs-cockpit.desktop', 'ocs-ray-dashboard.desktop', 'firefox_firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Settings.desktop']
+favorite-apps=['com.mitchellh.ghostty.desktop', 'ocs-cockpit.desktop', 'ocs-ray-dashboard.desktop', 'ocs-grafana.desktop', 'firefox_firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Settings.desktop']
 enabled-extensions=['blur-my-shell@aunetx', 'just-perfection-desktop@just-perfection', 'Vitals@CoreCoding.com', 'space-bar@luchrioh']
 disabled-extensions=['ding@rastersoft.com']
 
@@ -129,9 +129,10 @@ accessibility-menu=false
 quick-settings-airplane-mode=false
 panel-button-padding-size=6
 
-# Vitals: CPU, memory, hottest sensor, network in the top bar; no public-IP lookups.
+# Vitals: CPU, memory, CPU package temperature, network in the top bar; no public-IP lookups.
+# (Not the hottest sensor: the SMC has one stuck at 98 °C on every Mac mini.)
 [org/gnome/shell/extensions/vitals]
-hot-sensors=['_processor_usage_', '_memory_usage_', '__temperature_max__', '__network-rx_max__']
+hot-sensors=['_processor_usage_', '_memory_usage_', '_temperature_processor_0_', '__network-rx_max__']
 update-time=3
 include-public-ip=false
 show-voltage=false

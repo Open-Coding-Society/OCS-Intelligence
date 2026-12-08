@@ -1,0 +1,59 @@
+# The mastermac (#0) as an Ansible control node: it can run this playbook, inventory.py,
+# health.py and ad-hoc commands against the fleet itself, with no laptop. Team decision
+# 2026-12-08: only the sudo and Wi-Fi secrets go on #0 (the NetBird API token stays on the
+# laptop, so health.py's NetBird column is skipped there). Its SSH key reaches the nodes
+# through ocs_authorized_keys (tasks/ssh_keys.yml).
+#   on #0:  cd ~/OCS-Intelligence && git pull && cd infra/macmini/ansible
+#           uv run --group ansible ansible-playbook site.yml ...
+- name: Repo clone in ocs's home (Ansible clones it once; `git pull` before each use)
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.git:
+    repo: "{{ ocs_repo_url }}"
+    dest: "~/OCS-Intelligence"
+    version: main
+    update: false
+
+- name: Serial guard on in the clone (AGENTS.md)
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.command: git -C ~/OCS-Intelligence config core.hooksPath scripts/githooks
+  changed_when: false
+
+- name: Secrets for the playbook (sudo and Wi-Fi only; owner-only file, never in git)
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.copy:
+    dest: "~/OCS-Intelligence/.env"
+    content: |
+      # Control-node secrets for the mastermac (written by tasks/control_node.yml).
+      # Only what the Mac mini playbook needs; the rest of the team's .env stays on laptops.
+      MACMINI_SUDO_PASSWORD={{ ansible_become_password }}
+      MACMINI_WIFI_SSID={{ ocs_wifi_ssid }}
+      MACMINI_WIFI_PASSWORD={{ ocs_wifi_password }}
+    mode: "0600"
+  no_log: true
+
+- name: Known host keys of the fleet (inventory.py's file, and where it last saw each)
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.copy:
+    src: "{{ lookup('env', 'HOME') }}/.ssh/{{ item }}"
+    dest: "~/.ssh/{{ item }}"
+    mode: "0644"
+  loop: [known_hosts_ocs_macminis, known_hosts_ocs_macminis.last-ips]
+
+- name: Its own SSH key (no passphrase, so timers and scripts can use it)
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.command:
+    cmd: ssh-keygen -q -t ed25519 -N "" -C "ocs@ocs-intelligence-macmini-0 control node" -f .ssh/id_ed25519
+    chdir: "~"
+    creates: "~/.ssh/id_ed25519"
+
+- name: Read its public key
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.command: cat .ssh/id_ed25519.pub
+  args: {chdir: "~"}
+  register: control_pubkey
+  changed_when: false
+
+- name: Its public key must be in ocs_authorized_keys (group_vars) to reach the nodes
+  ansible.builtin.debug:
+    msg: "{{ 'listed in ocs_authorized_keys' if control_pubkey.stdout in ocs_authorized_keys
+             else 'NOT listed yet; add to group_vars/macminis.yml: ' + control_pubkey.stdout }}"

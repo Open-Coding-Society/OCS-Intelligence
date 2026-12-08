@@ -121,8 +121,34 @@ To add a Python package for every node: edit `cluster-requirements.in`, re-lock 
 - **Network:** `ocs_manage_network: false`, so NetworkManager keeps the network and the desktop's Wi-Fi menu keeps working. [`network_desktop.yml`](../../infra/macmini/ansible/tasks/network_desktop.yml) gives it a saved `OCS_Intel` connection, a root-only keyfile. NetworkManager prefers the cable when one is plugged in.
 - **Screen:** [`desktop.yml`](../../infra/macmini/ansible/tasks/desktop.yml) stops GNOME blanking the screen when idle (locked dconf defaults, for the desktop and the login screen).
 - **Desktop look and cluster-head tools:** [`desktop_look.yml`](../../infra/macmini/ansible/tasks/desktop_look.yml) (also tag `desktop`) installs Ghostty, starship, fastfetch and four pinned shell extensions, loads the look into `ocs`'s dconf, and adds the live cluster wallpaper (`ocs-wallpaper`, a user timer) and the cockpit (`ocs-fleet` + `btop` in tmux). How to use and change it: [the mastermac's desktop](../guides/mastermac-desktop.md).
+- **Control node** (team decision 2026-12-08): [`control_node.yml`](../../infra/macmini/ansible/tasks/control_node.yml) (tag `control`) clones this repo to `~ocs/OCS-Intelligence` and writes a `.env` there (0600) with only `MACMINI_SUDO_PASSWORD` and the Wi-Fi pair. It also copies `inventory.py`'s known-hosts files and makes an SSH key, which every Mac mini accepts through `ocs_authorized_keys` in [`group_vars/macminis.yml`](../../infra/macmini/ansible/group_vars/macminis.yml) (tag `ssh_keys`, on all 29 since 2026-12-08). The NetBird API token stays on laptops, so `health.py` on #0 skips its NetBird column. On #0: `cd ~/OCS-Intelligence && git pull`, then the same commands as below.
+- **Monitoring:** [`monitoring.yml`](../../infra/macmini/ansible/tasks/monitoring.yml) (tag `monitoring`) installs Prometheus and Grafana, both on `127.0.0.1` ([ports](../reference/hosts.md#ports)).
+  - Prometheus scrapes every Mac mini's node exporter at its reservation (`ocs_metrics_link`: `wifi` now, `wired` after the switch) and Ray's metrics through the head's discovery file, with Ray's token. Retention is 90 days.
+  - Grafana opens on *OCS Fleet*. The SMC's temperature sensor `applesmc temp20` reads a constant 98 °C on every Mac mini, so temperatures come from `coretemp` only.
+  - Grafana's first start takes about 3 minutes (database migrations).
 - **Getting in the first time:** a desktop install has no SSH server. On 2026-12-01 a one-time script did it (fetched with `wget` from silver's cache, then removed): it installed `openssh-server`, made sure user `ocs` exists and is a sudoer, and added the laptop's public key to `~ocs/.ssh/authorized_keys`. After a reflash, do the same by hand.
 - **Release:** it was installed as Ubuntu 24.04. [`mastermac-release-upgrade.sh`](../../infra/macmini/mastermac-release-upgrade.sh) upgrades it to 26.04 unattended, as a service that survives SSH drops and its own reboots, logging to `/var/log/ocs-release-upgrade.log`. On success it removes its own unit, script and state, leaving only the log; if it stops on an error it leaves everything for inspection. Afterwards, rerun the playbook on #0, and drop `ocs_apt_packages_skip: [awscli]` from its host_vars (24.04 has no `awscli` package).
+
+## Run a command on every Mac mini
+
+Ansible does fan-out, from a laptop or from #0 (the control node). For example:
+
+```bash
+cd infra/macmini/ansible
+uv run --group ansible ansible macminis -m ansible.builtin.command -a "uptime -p"
+uv run --group ansible ansible macminis -b -m ansible.builtin.shell -a "systemctl is-active netbird"   # -b: as root
+uv run --group ansible ansible 'ocs-intelligence-macmini-1*' -m ansible.builtin.ping                 # #1, #10-#19
+```
+
+## Move the head to another machine (for example an iMac)
+
+Everything #0 runs as the head is in the playbook: [`desktop.yml`](../../infra/macmini/ansible/tasks/desktop.yml), [`desktop_look.yml`](../../infra/macmini/ansible/tasks/desktop_look.yml), [`control_node.yml`](../../infra/macmini/ansible/tasks/control_node.yml), [`monitoring.yml`](../../infra/macmini/ansible/tasks/monitoring.yml) and their files. They're switched on by [#0's host_vars](../../infra/macmini/ansible/host_vars/ocs-intelligence-macmini-0.yml). To rebuild the head on a new machine:
+1. Install Ubuntu desktop (26.04, like the fleet) with user `ocs` and the fleet's password. Add SSH and the laptop's key by hand, as in "Getting in the first time" above.
+2. Give it number 0: the live wallpaper and `ocs-fleet` draw #0 as the head, and the reservations `.10`/`.50` are #0's. Rename the old mastermac to a free number, or retire it.
+3. Name it with `--tags hostname -e macmini_number=0`, then point `reservations.py --apply` at its MACs.
+4. Run the whole playbook on it from the laptop: `ansible-playbook site.yml --limit ocs-intelligence-macmini-0`. This gives the desktop, the look, the live wallpaper and the cockpit. It also sets up the screen lock with autologin, the control node and monitoring. The four extensions load at its first login.
+5. Put its new public key in `ocs_authorized_keys` (the `control` tag prints it) in place of the old one, and run `--tags ssh_keys` on the whole fleet.
+6. Not carried over: Prometheus's history (`/var/lib/prometheus`; copy it if wanted), and the Grafana `admin` password, which the next laptop run sets again.
 
 ## Wi-Fi watchdog
 

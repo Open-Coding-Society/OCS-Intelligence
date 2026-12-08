@@ -1,0 +1,10 @@
+# Grafana's Prometheus data source. Managed by Ansible (tasks/monitoring.yml).
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://127.0.0.1:9090
+    isDefault: true
+    editable: false

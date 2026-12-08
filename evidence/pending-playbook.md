@@ -49,12 +49,35 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 - **Not yet seen:**
   - The extensions load at the next login of `ocs` (Wayland can't restart the shell in place).
   - GNOME's Screenshot API refused a remote capture ("Screenshot is not allowed"), so a photo of the screen is still needed.
-- **Approved by the team (2026-12-07), to do next:**
+- **Approved by the team (2026-12-07), done 2026-12-08 (next entry):**
   - Log `ocs` out and back in on #0 so the extensions and cockpit load, then check them over SSH.
   - Fan-out commands from #0 to every node: an SSH key from #0 on all nodes, plus `clush`. The nodes have no UI and get functional tools only, no ricing.
   - Prometheus (and Grafana) on #0, scraping the nodes' existing `prometheus-node-exporter`.
   - A screen lock on #0.
 - **Repo note:** a parallel session's commit (`b71ea37`) swept in the first video render (about 19 MB). `55611d0` removed it, but it stays in public history unless the team rewrites it.
+
+#### 2026-12-08: the mastermac (#0) as the cluster head: screen lock, Ansible control node, Prometheus and Grafana
+
+- **Relogin:** someone signed in at the monitor at 09:48. All four extensions showed `ACTIVE`, and the cockpit had autostarted (Ghostty attached to tmux `cockpit`).
+- **Screen lock** (team: autologin with a lock, 10 min idle):
+  - A remote lock turned the monitor off about 2 s in and back on about 26 s later. It then stayed on, showing the lock screen. This was tested twice.
+  - GNOME's own idle lock is tied to `idle-delay`, which is pinned to 0 so the screen never blanks. So a user timer, `ocs-idle-lock`, reads Mutter's idle time every 30 s and locks through logind at 10 min. GNOME's D-Bus `Lock` locked but timed out, which is why logind is used.
+  - GDM autologin is on, and an autostart locks about 8 s after an automatic login (`Service=gdm-autologin` only). After a power cut, the map, cockpit and timers come back by themselves behind the lock. The lock screen isn't blurred, so it shows the live map.
+  - Idle path tested with a 1 s limit: locked, then unlocked remotely in 3 s. The autologin path isn't tested yet: it needs a GDM restart while nobody is using #0.
+- **Fan-out:** Ansible already does this, so `clush` was dropped. #0 became a control node instead (team: sudo and Wi-Fi secrets only, no NetBird API token):
+  - repo clone, `.env` (0600), known-hosts files, and its own SSH key;
+  - `ocs_authorized_keys` pushed to all 29 (`--tags ssh_keys`, `changed=1` on each).
+  - From #0: `ansible macminis -m command -a "uptime -p"` answered on all 29, and `health.py` gave 29 of 29 OK. #10 had rebooted 6 minutes before; the team said some Mac minis may be rebooting.
+- **Monitoring:**
+  - Prometheus 2.53 (Ubuntu) and Grafana 13.3.2 (apt.grafana.com), both on `127.0.0.1`.
+  - Ubuntu's Prometheus unit has `PrivateTmp`/`ProtectHome`, so a drop-in turns `PrivateTmp` off for Ray's `/tmp/ray` discovery file, and Ray's token is copied to `/etc/prometheus` (0640).
+  - First scrape: 28 of 29 node exporters up (#16 down, likely one of the reboots). Ray's 3 targets were stale, from the 2026-12-07 test head's discovery file, which was removed.
+  - Grafana provisions *OCS Fleet* (home, 15 panels; every query returns data), *Node Exporter Full* (vendored, Apache-2.0) and 8 Ray dashboards (from the test head's session).
+  - Grafana's first start took about 3 min of database migrations, so the password step now waits up to 10 min.
+  - **Finding:** `applesmc temp20` reads 98 °C on every Mac mini, so the dashboard and Vitals use `coretemp` package temperature only (hottest CPU then 53 °C).
+  - A repeat run of `desktop,monitoring,control,ssh_keys` gave `changed=0`.
+- **Head moves are written down** (team: an iMac may become the head): [set up the Mac minis](../docs/operations/set-up-mac-minis.md#move-the-head-to-another-machine-for-example-an-imac).
+- **Still open:** every node's exporter on `*:9100` is reachable from the whole OCS LAN. Monitoring for the rigs (GPU exporter, llama-server `/metrics`, reachable over NetBird only) is planned.
 
 ### Inference and models
 

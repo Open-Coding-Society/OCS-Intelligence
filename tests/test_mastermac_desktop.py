@@ -4,6 +4,7 @@ No network: ocs-fleet is rendered from a made-up probe result."""
 from __future__ import annotations
 
 import configparser
+import json
 import importlib.machinery
 import importlib.util
 import re
@@ -156,3 +157,40 @@ def test_ray_token_lookup(tmp_path, monkeypatch):
     monkeypatch.delenv("RAY_AUTH_TOKEN")
     monkeypatch.setenv("RAY_AUTH_TOKEN_PATH", str(tmp_path / "missing"))
     assert fleet.ray_token() is None
+
+
+MON = FILES / "monitoring"
+
+
+def test_fleet_dashboard_is_valid_and_uses_the_provisioned_datasource():
+    d = json.loads((MON / "ocs-fleet.json").read_text())
+    assert d["uid"] == "ocs-fleet"
+    ids = [p["id"] for p in d["panels"]]
+    assert len(ids) == len(set(ids))
+    for p in d["panels"]:
+        assert p["datasource"]["uid"] == "prometheus"
+        expr = p["targets"][0]["expr"]
+        # the SMC's stuck 98 C sensor must not count as a temperature
+        if "hwmon_temp" in expr:
+            assert "coretemp" in expr
+
+
+def test_vendored_dashboard_keeps_its_attribution():
+    d = json.loads((MON / "node-exporter-full.json").read_text())
+    assert "Apache License 2.0" in d["description"] and "rfmoz/grafana-dashboards" in d["description"]
+
+
+def test_prometheus_targets_follow_the_reservations():
+    import jinja2
+    tpl = jinja2.Template((ANSIBLE / "templates" / "prometheus-macminis.yml.j2").read_text())
+    for link, base in (("wifi", 50), ("wired", 10)):
+        out = yaml.safe_load(tpl.render(ocs_metrics_link=link, ocs_metrics_nodes=[0, 7], ocs_lan_prefix="192.168.8"))
+        assert out[1]["targets"] == [f"192.168.8.{base + 7}:9100"]
+        assert out[1]["labels"] == {"instance": "ocs-intelligence-macmini-7", "node": "07"}
+
+
+def test_head_secrets_stay_out_of_the_repo():
+    hv = (ANSIBLE / "host_vars" / "ocs-intelligence-macmini-0.yml").read_text()
+    assert "lookup('ansible.builtin.ini', 'MASTERMAC_GRAFANA_ADMIN_PASSWORD'" in hv
+    cn = (ANSIBLE / "tasks" / "control_node.yml").read_text()
+    assert "no_log: true" in cn and "NETBIRD_API_TOKEN" not in cn

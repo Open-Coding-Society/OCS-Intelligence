@@ -63,10 +63,14 @@ Closing the window leaves the session running. Reopen it with **Super+Shift+Ente
 | `ocs-fleet` | Live fleet table. `--once` prints it once; `--json` prints one probe as JSON |
 | `ocs-cockpit` (or `cockpit`) | Attach to the cockpit session (creates it if needed) |
 | `ocs-wallpaper --force` | Probe and redraw the wallpaper now |
+| `ocs-idle-lock` | Lock if idle 10 min (the timer runs it); `OCS_IDLE_LOCK_SECONDS` changes the limit |
+| `cd ~/OCS-Intelligence/infra/macmini/ansible && uv run --group ansible ansible macminis -m ansible.builtin.command -a "uptime -p"` | Run a command on every Mac mini (#0 is a control node) |
 | `fastfetch` | This machine at a glance (shown when a Ghostty window opens) |
 | `ll`, `la`, `tree` | `eza` listings with git status |
 | `z <part of a path>` | Jump to a folder you've been to (zoxide) |
 | Ctrl+R, Ctrl+T | Fuzzy history search, fuzzy file picker (fzf) |
+
+**Grafana** in the dock opens *OCS Fleet*: every Mac mini's up/down state, CPU, memory, CPU temperature, network, disk and swap, from Prometheus on #0. It also has *Node Exporter Full* for one machine at a time, and Ray's own dashboards. Viewing needs no login. Editing needs `admin` (password in the laptop `.env`, `MASTERMAC_GRAFANA_ADMIN_PASSWORD`). How it's set up: [set up the Mac minis](../operations/set-up-mac-minis.md#the-mastermac-0).
 
 The **Ray Dashboard** in the dock opens `http://127.0.0.1:8265`. It answers only while a Ray head runs on #0. Ray 2.60 has token auth on: the browser asks for the token, which is in `~/.ray/auth_token` (`ocs-fleet` reads it from there by itself). Checked on 2026-12-07 with a throwaway head: `ocs-fleet` showed `ray 1 nodes` and #0 in Ray.
 

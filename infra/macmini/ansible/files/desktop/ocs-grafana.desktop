@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Grafana
+GenericName=Fleet metrics
+Comment=OCS Fleet dashboard: every Mac mini's CPU, memory, temperature, network (Prometheus on this machine)
+Exec=firefox --new-window http://127.0.0.1:3000/d/ocs-fleet
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Monitor;Network;
+Keywords=grafana;prometheus;metrics;fleet;

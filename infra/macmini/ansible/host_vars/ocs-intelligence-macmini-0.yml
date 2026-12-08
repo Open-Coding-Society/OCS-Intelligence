@@ -1,6 +1,16 @@
 # The mastermac: the one Mac mini with a desktop (Ubuntu 26.04 desktop, GNOME; upgraded from 24.04 on 2026-12-01), monitor and
 # keyboard. NetworkManager keeps its network (tasks/network_desktop.yml).
 ocs_manage_network: false
+# It runs the playbook against the fleet itself too (tasks/control_node.yml, tag control).
+ocs_control_node: true
+
+# Monitoring for the fleet: Prometheus + Grafana on localhost (tasks/monitoring.yml, tag monitoring).
+ocs_monitoring_server: true
+ocs_lan_prefix: 192.168.8
+ocs_metrics_link: wifi               # wired once every node is on the GS348 (decision 0016)
+ocs_metrics_nodes: "{{ range(0, 29) | list }}"   # #0-#28; #29/#30 when they get power cables
+ocs_prometheus_retention: 90d
+ocs_grafana_admin_password: "{{ lookup('ansible.builtin.ini', 'MASTERMAC_GRAFANA_ADMIN_PASSWORD', type='properties', file=ocs_env_file, default='', interpolation=false) }}"
 
 # Its desktop look and cluster-head tools: tasks/desktop_look.yml, files/desktop/.
 ocs_desktop_user: ocs

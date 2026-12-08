@@ -1,0 +1,17 @@
+# Grafana dashboard providers. Managed by Ansible (tasks/monitoring.yml).
+apiVersion: 1
+providers:
+  # OCS Fleet (the home dashboard) and Node Exporter Full, from the repo
+  - name: ocs
+    folder: OCS
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options: {path: /var/lib/grafana/dashboards/ocs}
+  # Ray's own dashboards, written by the Ray head into its session folder (empty until a head runs)
+  - name: ray
+    folder: Ray
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 60
+    options: {path: /tmp/ray/session_latest/metrics/grafana/dashboards}

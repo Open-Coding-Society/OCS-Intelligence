@@ -1,0 +1,6 @@
+# Mac mini node exporters for Prometheus. Managed by Ansible (tasks/monitoring.yml).
+# Link: {{ ocs_metrics_link }} ({{ 'wired .10+N' if ocs_metrics_link == 'wired' else 'Wi-Fi .50+N' }}).
+{% for n in ocs_metrics_nodes %}
+- targets: ["{{ ocs_lan_prefix }}.{{ (10 if ocs_metrics_link == 'wired' else 50) + n }}:9100"]
+  labels: {instance: ocs-intelligence-macmini-{{ n }}, node: "{{ '%02d' | format(n) }}"}
+{% endfor %}

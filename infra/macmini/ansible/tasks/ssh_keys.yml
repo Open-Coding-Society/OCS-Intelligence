@@ -1,0 +1,11 @@
+# Extra SSH keys allowed to log in as ocs on every Mac mini (ocs_authorized_keys in
+# group_vars): the mastermac's control-node key. The laptop's key came with the install.
+- name: Allowed SSH keys for ocs
+  become_user: ocs
+  ansible.builtin.lineinfile:
+    path: ~/.ssh/authorized_keys
+    line: "{{ item }}"
+    create: true
+    mode: "0600"
+  loop: "{{ ocs_authorized_keys }}"
+  loop_control: {label: "{{ item.split()[2:] | join(' ') }}"}

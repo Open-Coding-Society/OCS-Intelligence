@@ -39,6 +39,10 @@ The EC2 loopback ports for LiteLLM and PostgreSQL come from the [key service dep
 | Rig | `0.0.0.0`, `[::]` | 3000 | Old Open WebUI (Docker), kept for rollback. Nginx stopped sending traffic to it on 2026-12-07 | **EC2 only**. Since 2026-12-04 `ocs-open-webui-firewall.service` drops new connections from any other IPv4 source (LAN and NetBird alike) and all IPv6 ([evidence](../../evidence/captures/2026-12-04-open-webui-port-3000-lockdown.md), [0017](../decisions/0017-open-webui-sign-in-with-ocs-accounts.md)). The rig itself can still reach it |
 | Rig 2 | `0.0.0.0` | 9000 | `ocs-orchestrator` (one model) | EC2, Rig 1, and `outbound-only` peers over NetBird ([policies](../architecture/network.md#access-policies)), **and anything on the OCS LAN** (same as Rig 1) |
 | Rig 2 | `127.0.0.1` | 8081 | `ocs-llama` (`qwen3.6:35b-a3b`, GPUs 1–8) | Rig 2 only |
+| Mac mini #0 (`mastermac`, cluster head) | `127.0.0.1` | 9090 | Prometheus: every Mac mini's node exporter, Ray's metrics once a head runs ([`tasks/monitoring.yml`](../../infra/macmini/ansible/tasks/monitoring.yml)). Since 2026-12-08 | #0 only; from a laptop `ssh -L 9090:127.0.0.1:9090 ocs@<#0>` |
+| Mac mini #0 | `127.0.0.1` | 3000 | Grafana 13: home dashboard *OCS Fleet*, *Node Exporter Full*, Ray's dashboards; anonymous Viewer, `admin` for edits. Since 2026-12-08 | #0 only; `ssh -L 3000:127.0.0.1:3000 ocs@<#0>` |
+| Mac mini #0 | `127.0.0.1` | 8265 | Ray dashboard, while a Ray head runs on #0 (token auth, `~/.ray/auth_token`) | #0 only |
+| Every Mac mini | `*` | 9100 | `prometheus-node-exporter` (baseline package) | **Anyone on the OCS LAN**, other class groups included (not firewalled) |
 | Rig 2 | `127.0.0.1` | 8080 | `inferssd-systemd` OpenAI-compatible API (`/v1`, GPU 0) | Rig 2 host and [NetBird SSH tunnels](../guides/netbird-access.md#use-the-rig-2-inferssd-api) |
 
 ## systemd services
