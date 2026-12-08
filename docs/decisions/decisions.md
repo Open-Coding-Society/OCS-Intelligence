@@ -25,8 +25,8 @@ Architecture decision records (ADRs): why we chose X over Y, so nobody has to ar
 | [0014](./0014-single-gpu-bonsai.md) | Serve Ternary Bonsai 2.5 27B on one GTX 1070 in lane B | proposed | 2026-11-30 | **yes** (§4, §5 model choice) |
 | [0015](./0015-student-keys-on-ec2.md) | Manage student keys and usage with LiteLLM on EC2 | proposed | 2026-12-02 | **yes** (§3 quotas deferred) |
 | [0016](./0016-wired-gigabit-for-the-mac-mini-cluster.md) | The Mac mini cluster runs over one 48-port gigabit switch, with Wi-Fi as the backup (reverses 0013's Wi-Fi-first) | proposed | 2026-12-03 | no |
-| [0017](./0017-open-webui-sign-in-with-ocs-accounts.md) | Open WebUI signs people in with their OCS account: an Nginx check asks Flask, then passes trusted headers | proposed | 2026-12-04 | no |
-| [0018](./0018-ocs-linked-litellm-keys.md) | Students get their LiteLLM key from their OCS account (pages profile); Open WebUI moves to EC2 and stops issuing keys | proposed | 2026-12-04 | no |
+| [0017](./0017-open-webui-sign-in-with-ocs-accounts.md) | Open WebUI signs people in with their OCS account: an Nginx check asks Flask, then passes trusted headers | accepted | 2026-12-08 | no |
+| [0018](./0018-ocs-linked-litellm-keys.md) | Students get their LiteLLM key from their OCS account (pages profile); Open WebUI moves to EC2 and stops issuing keys | accepted | 2026-12-08 | no |
 
 ## Statuses
 

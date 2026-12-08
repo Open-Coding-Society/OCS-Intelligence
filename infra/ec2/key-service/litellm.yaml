@@ -26,10 +26,16 @@ router_settings:
 litellm_settings:
   telemetry: false
   turn_off_message_logging: true
-  disable_end_user_cost_tracking: true
+  # Count Open WebUI chats per signed-in user (decision 0018, team yes on 2026-12-08). The user is the
+  # X-OpenWebUI-User-Email header Open WebUI sends (<uid>@users.ai.opencodingsociety.com); EC2 Nginx
+  # passes only Authorization, Content-Type and Accept on /v1, so public clients can't set that header.
+  disable_end_user_cost_tracking: false
   sse_keepalive_ping_interval_seconds: 15
 
 general_settings:
+  user_header_mappings:
+    - header_name: X-OpenWebUI-User-Email
+      litellm_user_role: customer
   master_key: os.environ/LITELLM_MASTER_KEY
   database_url: os.environ/DATABASE_URL
   ui_access_mode: admin_only

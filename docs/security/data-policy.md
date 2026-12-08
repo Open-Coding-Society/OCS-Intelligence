@@ -34,7 +34,7 @@ From reading the code and default configs on 2026-09-29. Not yet checked on the 
 
 ## Student API usage reporting
 
-The EC2 key service records opaque key aliases, model IDs, timestamps, and token counts for attribution. Its configuration disables request and response content storage, detailed provider error records, client-supplied user IDs, and requester IP storage in LiteLLM. The operator guide describes [retention and recovery](../operations/api-keys.md#back-up-and-restore). Existing Nginx access logs are separate.
+The EC2 key service records opaque key aliases, model IDs, timestamps, and token counts for attribution. Its configuration disables request and response content storage, detailed provider error records, and requester IP storage in LiteLLM. Since 2026-12-08 it also records, for chats from the Open WebUI chat site, which signed-in user sent them: Open WebUI passes the user's OCS-derived address (`<uid>@users.ai.opencodingsociety.com`) and LiteLLM stores it as the request's end user, next to the token counts (team decision, [0018](../decisions/0018-ocs-linked-litellm-keys.md)). A client on the public API can put its own `user` value in a request body; that label only ever appears on rows of that client's own key. The operator guide describes [retention and recovery](../operations/api-keys.md#back-up-and-restore). Existing Nginx access logs are separate.
 
 ## Open decisions (need an owner)
 

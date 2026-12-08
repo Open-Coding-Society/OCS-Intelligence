@@ -1,8 +1,8 @@
 ---
-status: proposed
-date: 2026-12-04
-deciders: Yash Parikh (chose this option on 2026-12-04; team review pending)
-last_verified: 2026-12-04
+status: accepted
+date: 2026-12-08
+deciders: Yash Parikh (chose this option on 2026-12-04; accepted 2026-12-08 after review of the deployed system)
+last_verified: 2026-12-08
 ---
 
 # 0018. Students get their LiteLLM API key from their OCS account; Open WebUI moves to EC2 and stops issuing keys
@@ -34,6 +34,12 @@ The plan:
 - **`pages` profile card** (in the `pages_intelligence` fork). It shows the key (hidden until revealed) with a copy button, the base URL, the models and a regenerate button, plus a button that opens the chat site.
 - **Open WebUI moves to EC2** under compose, with OCS sign-in (0017). Its model connection goes to LiteLLM on the same host. `ENABLE_FORWARD_USER_INFO_HEADERS` is turned on, so chats are counted per user. Its own API keys are turned off again, leaving one key system with one set of limits.
 - **Keys already handed out by operators** keep working.
+
+## Follow-up decisions (2026-12-08)
+
+- **Per-user chat counting: yes.** LiteLLM now counts Open WebUI chats per signed-in user, taken from the `X-OpenWebUI-User-Email` header (`disable_end_user_cost_tracking: false`, `user_header_mappings`). This changes the earlier "no client-supplied user IDs" line in the [data policy](../security/data-policy.md), which now says what is stored.
+- **Per-key limit:** 2 requests at once per profile key, with no per-minute cap ([ops](../operations/open-webui.md#student-keys)).
+- **Backups:** nightly SQLite copies plus daily EBS snapshots kept for 7 days ([ops](../operations/open-webui.md#back-up)).
 
 ## Consequences
 

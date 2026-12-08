@@ -1,8 +1,8 @@
 ---
-status: proposed
-date: 2026-12-04
-deciders:
-last_verified: 2026-12-04
+status: accepted
+date: 2026-12-08
+deciders: Yash Parikh (accepted 2026-12-08 after review of the deployed system)
+last_verified: 2026-12-08
 ---
 
 # 0017. Open WebUI signs people in with their OCS account (Nginx check + trusted headers)
