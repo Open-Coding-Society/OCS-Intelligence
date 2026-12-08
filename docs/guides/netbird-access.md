@@ -58,10 +58,10 @@ Chat requests default to direct replies for coding. Set `reasoning_effort` to `l
 
 ```bash
 ./scripts/request.sh --rig2 --stream "Fix this Python boundary check."
-./scripts/request.sh --rig2 --stream --reasoning-effort low --thinking-budget 32 "Trace the edge cases in this loop."
+./scripts/request.sh --rig2 --stream --reasoning-effort low "Trace the edge cases in this loop."
 ```
 
-The wrapper selects the model from the tunneled `/v1/models` endpoint and defaults to 512 output tokens. Set `--thinking-budget` to cap the hidden reasoning separately and leave room for visible output. The equivalent API field is `thinking_budget_tokens`. Leave it unset for questions that may need more reasoning. A client that maintains a conversation can send earlier messages in the same order on each turn so InferSSD can reuse the matching prompt prefix.
+The wrapper selects the model from the tunneled `/v1/models` endpoint and defaults to 512 output tokens. Set `--thinking-budget` to cap hidden reasoning separately and leave room for visible output. The equivalent API field is `thinking_budget_tokens`. Small caps can reduce correctness, so leave the cap unset for work that may need more reasoning. A client that maintains a conversation can send earlier messages in the same order on each turn so InferSSD can reuse the matching prompt prefix.
 
 If NetBird reports that port forwarding is disabled, the Rig 2 SSH server needs local forwarding enabled. See [NetBird SSH access](https://docs.netbird.io/manage/peers/ssh).
 

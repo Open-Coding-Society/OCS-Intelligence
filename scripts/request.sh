@@ -4,7 +4,8 @@
 #   ./scripts/request.sh
 #   ./scripts/request.sh "Explain recursion in one sentence."
 #   ./scripts/request.sh -m qwen3.8:27b "Name two sorting algorithms."
-#   ./scripts/request.sh --rig2 --stream --reasoning-effort low --thinking-budget 32 "Review this edge case."
+#   ./scripts/request.sh --rig2 --stream --reasoning-effort low "Review this edge case."
+#   Add --thinking-budget N to cap the hidden reasoning on Rig 2.
 
 set -euo pipefail
 
