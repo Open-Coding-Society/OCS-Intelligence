@@ -1,0 +1,15 @@
+# RETIRED 2026-12-08: removed from Rig 1 with the old Open WebUI (decision 0018). Not deployed anywhere.
+[Unit]
+Description=OCS Intelligence: only EC2 may reach Open WebUI on :3000 (decision 0017)
+After=docker.service
+Requires=docker.service
+# Docker rebuilds its chains when it restarts; run again after it does.
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=true
+ExecStart=/usr/local/sbin/ocs-open-webui-firewall.sh
+
+[Install]
+WantedBy=multi-user.target docker.service
