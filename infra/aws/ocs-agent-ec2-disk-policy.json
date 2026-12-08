@@ -1,0 +1,28 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadOnlyLookups",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeInstances",
+        "ec2:DescribeVolumes",
+        "ec2:DescribeVolumesModifications",
+        "ec2:DescribeSnapshots"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "GrowAndSnapshotTheEc2RootVolumeOnly",
+      "Effect": "Allow",
+      "Action": ["ec2:ModifyVolume", "ec2:CreateSnapshot"],
+      "Resource": "arn:aws:ec2:us-west-2:*:volume/vol-0f97ec1bf53065f7b"
+    },
+    {
+      "Sid": "TheSnapshotItself",
+      "Effect": "Allow",
+      "Action": ["ec2:CreateSnapshot", "ec2:CreateTags"],
+      "Resource": "arn:aws:ec2:us-west-2::snapshot/*"
+    }
+  ]
+}
