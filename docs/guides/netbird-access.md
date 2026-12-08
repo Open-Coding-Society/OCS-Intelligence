@@ -56,6 +56,13 @@ From another WSL terminal, run `curl -fsS http://127.0.0.1:18080/v1/models`. Use
 
 Chat requests default to direct replies for coding. Set `reasoning_effort` to `low`, `medium`, or `xhigh` for harder tasks. Use `none` to explicitly select a direct reply. Higher effort can delay the first visible answer, and reasoning uses part of the request's output token budget.
 
+```bash
+./scripts/request.sh --rig2 --stream "Fix this Python boundary check."
+./scripts/request.sh --rig2 --stream --reasoning-effort low --thinking-budget 32 "Trace the edge cases in this loop."
+```
+
+The wrapper selects the model from the tunneled `/v1/models` endpoint and defaults to 512 output tokens. Set `--thinking-budget` to cap the hidden reasoning separately and leave room for visible output. The equivalent API field is `thinking_budget_tokens`. Leave it unset for questions that may need more reasoning. A client that maintains a conversation can send earlier messages in the same order on each turn so InferSSD can reuse the matching prompt prefix.
+
 If NetBird reports that port forwarding is disabled, the Rig 2 SSH server needs local forwarding enabled. See [NetBird SSH access](https://docs.netbird.io/manage/peers/ssh).
 
 ## Avoid re-approving every command

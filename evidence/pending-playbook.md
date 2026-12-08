@@ -67,6 +67,13 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 - Changed the launcher to `serve` and kept the existing Docker port mapping on host loopback. From Rig 2, `/v1/models`, a 12,288-token `/slots` response, and a streamed completion returning `4` passed. Direct requests to port 8080 on the Rig 2 LAN and NetBird addresses failed from the host. WSL independently reached the existing NetBird health endpoint and failed to connect directly to port 8080. [API access](../docs/guides/netbird-access.md#use-the-rig-2-inferssd-api)
 - Installed OpenCode `2.4.5` system-wide on WSL and verified it as the regular user. The coding session was skipped under the 30-minute time limit.
 
+#### 2026-12-07. Coding quality check and private request options
+
+- A fresh request on the current Qwen3.8 Flash Next model correctly repaired a Python lower-bound function for duplicate keys. The default returned its first visible token in 56.0 s and completed in 72.9 s without hidden reasoning. This was one coding fixture.
+- The same prompt with `reasoning_effort=low` consumed its 84-token output budget on reasoning, ended with `finish_reason: length`, and returned no visible fix after 151.3 s. The wrapper defaults to 512 output tokens to leave more room for a visible answer.
+- Added per-request reasoning effort to the [private request wrapper](../docs/guides/netbird-access.md#use-the-rig-2-inferssd-api). Offline tests verified model discovery, the reasoning field, and routing public API credentials only to the public request path.
+- Enabled local SSH forwarding on Rig 2 and verified `/v1/models` and `/health` through the authenticated WSL tunnel. The direct NetBird address still rejected connections to port 8080, and the orchestrator health endpoint remained reachable.
+
 ## Week of 2026-11-30
 
 ### Inference and models
