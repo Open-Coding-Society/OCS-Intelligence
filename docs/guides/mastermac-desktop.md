@@ -38,7 +38,9 @@ Closing the window leaves the session running. Reopen it with **Super+Shift+Ente
 
 **Screen lock** (team decision, 2026-12-08):
 - After 10 minutes with no keyboard or mouse input, the screen locks (`ocs-idle-lock`, a user timer every 30 s).
-- The monitor goes dark for about 25 s, then comes back on the lock screen, which shows the live map unblurred. GNOME's own idle lock isn't used because it would blank the monitor for good.
+- The lock screen shows the live map, unblurred, with the clock.
+- GNOME would turn the monitor off when it locks, so `ocs-lockscreen-keepalive` (a root service) nudges a virtual mouse 1 px every 20 s while the session is locked. This keeps the lock screen lit; it does nothing while unlocked. Tested 2026-12-08: the monitor stayed on for 70 s locked.
+- GNOME's own idle lock isn't used because its timer also blanks the screen.
 - GDM signs `ocs` in automatically, so after a reboot or power cut the map, cockpit and timers come back with nobody there. The session locks itself about 8 s after an automatic login.
 - To unlock, type `ocs`'s password. From a laptop: `loginctl unlock-session <id>` over SSH.
 

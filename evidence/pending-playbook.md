@@ -63,7 +63,14 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
   - A remote lock turned the monitor off about 2 s in and back on about 26 s later. It then stayed on, showing the lock screen. This was tested twice.
   - GNOME's own idle lock is tied to `idle-delay`, which is pinned to 0 so the screen never blanks. So a user timer, `ocs-idle-lock`, reads Mutter's idle time every 30 s and locks through logind at 10 min. GNOME's D-Bus `Lock` locked but timed out, which is why logind is used.
   - GDM autologin is on, and an autostart locks about 8 s after an automatic login (`Service=gdm-autologin` only). After a power cut, the map, cockpit and timers come back by themselves behind the lock. The lock screen isn't blurred, so it shows the live map.
-  - Idle path tested with a 1 s limit: locked, then unlocked remotely in 3 s. The autologin path isn't tested yet: it needs a GDM restart while nobody is using #0.
+  - Idle path tested with a 1 s limit: locked, then unlocked remotely in 3 s. The 10-minute lock then also fired on its own.
+  - **Autologin tested** (GDM restarted while #0 sat locked and idle): it came back as a `gdm-autologin` session and locked itself. The cockpit and both timers started. The four extensions were active once unlocked, and the new session had no JS errors.
+  - **Lock blanks the monitor:** with nobody touching #0, GNOME fades the lock to black and keeps the monitor off (watched for 90 s). The earlier "back on at ~26 s" came from activity during those tests.
+    - An idle inhibitor (`gnome-session-inhibit --inhibit idle`) didn't help: off after 11 s.
+    - Mutter's `ResetIdletime` is test-only.
+    - A 1-pixel virtual mouse nudge through `/dev/uinput` woke it, but gnome-settings-daemon blanked it again 30 s later.
+  - **Team choice: keep the lock screen lit.** `ocs-lockscreen-keepalive` (root, python3-evdev) nudges every 20 s while logind's `LockedHint` is set. Tested: the monitor stayed on for 70 s locked.
+  - The team noticed the lock during these tests and signed in at the monitor; the tests weren't announced in advance.
 - **Fan-out:** Ansible already does this, so `clush` was dropped. #0 became a control node instead (team: sudo and Wi-Fi secrets only, no NetBird API token):
   - repo clone, `.env` (0600), known-hosts files, and its own SSH key;
   - `ocs_authorized_keys` pushed to all 29 (`--tags ssh_keys`, `changed=1` on each).
