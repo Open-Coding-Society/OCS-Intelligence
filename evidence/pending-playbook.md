@@ -149,7 +149,9 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 - **2026-12-08:** the full image came up healthy, and the slim image is deleted. EC2 has 8 GB free (85%) ([capture](./captures/2026-12-08-open-webui-full-image.md)). pages#2149 is merged and live. A least-privilege IAM policy for growing the root volume is in [`infra/aws/`](../infra/aws/ocs-agent-ec2-disk-policy.json).
 - **2026-12-08:** the full image came up healthy, and the slim image is deleted. EC2 has 8 GB free (85%) ([capture](./captures/2026-12-08-open-webui-full-image.md)). pages#2149 is merged and live. A least-privilege IAM policy for growing the root volume is in [`infra/aws/`](../infra/aws/ocs-agent-ec2-disk-policy.json).
 - **Decided:** guest (`limited`) accounts get no OCS AI, `toby` is the only admin, and Open WebUI runs under compose on EC2.
-- **Open items:** grow the EC2 root volume (waiting on an AWS key for that policy). Do a real browser sign-in as an OCS user and check the profile key card. Check that OCS logout or a password change ends the Open WebUI session within the 60 s cache. Stop the old Open WebUI on Rig 1 once nobody needs the rollback.
+- **2026-12-08, production test as `toby`:** Flask sign-in, then `ai.opencodingsociety.com` with the cookie → 200 (no login redirect). Open WebUI sign-in made `toby@users.ai.opencodingsociety.com` with role admin and all three models. `/ocs/key` made a key and returned the same key on the next call, and that key worked on `/v1/models` and a `/v1/chat/completions` (200). After Flask logout, `/ocs/key` → 401.
+- **2026-12-08, EC2 disk:** grew 50 GB gp2 → 75 GB gp3 online, after taking snapshot `snap-01ccd8a5d313f43c0`. `/` now has 32 GB free (57%) ([capture](./captures/2026-12-08-ec2-disk-grow.md)). This used `aws login` (temporary console credentials), so the IAM user policy in `infra/aws/` wasn't needed.
+- **Open items:** check the profile key card in a real browser. Check that OCS logout or a password change ends the Open WebUI session within the 60 s cache. Stop the old Open WebUI on Rig 1 once nobody needs the rollback.
 
 ### Docs and process
 
