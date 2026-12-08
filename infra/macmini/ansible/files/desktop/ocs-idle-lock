@@ -1,0 +1,33 @@
+#!/bin/sh
+# ocs-idle-lock: lock the mastermac's (#0) screen when nobody has touched it for a while,
+# and right after an automatic login. GNOME's own idle lock can't be used: its idle-delay
+# also blanks the room monitor, so it's pinned to 0 (tasks/desktop.yml). Locked, the monitor
+# stays on and shows the lock screen over the live cluster map.
+#   ocs-idle-lock               # lock if idle >= OCS_IDLE_LOCK_SECONDS (default 600); the user timer runs this
+#   ocs-idle-lock --at-login    # lock now, if this session was an automatic login (GDM autologin)
+# Managed by Ansible (infra/macmini/ansible/tasks/desktop_look.yml).
+set -u
+LIMIT=${OCS_IDLE_LOCK_SECONDS:-600}
+
+active() {
+  gdbus call --session --dest org.gnome.ScreenSaver --object-path /org/gnome/ScreenSaver \
+    --method org.gnome.ScreenSaver.GetActive 2>/dev/null | grep -q true
+}
+# ocs's graphical session on the monitor (a user service has no XDG_SESSION_ID of its own)
+session=$(loginctl list-sessions --no-legend | awk -v u="$(id -u)" '$2==u && $4=="seat0" {print $1; exit}')
+[ -n "$session" ] || exit 0
+# logind's lock (GNOME's own D-Bus Lock call times out while it animates, though it locks)
+lock() { loginctl lock-session "$session"; }
+
+if [ "${1:-}" = "--at-login" ]; then
+  [ "$(loginctl show-session "$session" -p Service --value 2>/dev/null)" = gdm-autologin ] || exit 0
+  sleep 8              # let the shell, the cockpit and the wallpaper come up first
+  active || lock
+  exit 0
+fi
+
+ms=$(gdbus call --session --dest org.gnome.Mutter.IdleMonitor --object-path /org/gnome/Mutter/IdleMonitor/Core \
+  --method org.gnome.Mutter.IdleMonitor.GetIdletime 2>/dev/null | tr -dc 0-9)
+[ -n "$ms" ] || exit 0
+[ "$ms" -ge $((LIMIT * 1000)) ] && ! active && lock
+exit 0

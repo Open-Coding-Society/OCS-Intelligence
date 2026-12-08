@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=OCS lock after autologin
+Comment=Locks the screen right after an automatic login (ocs-idle-lock --at-login)
+Exec=ocs-idle-lock --at-login
+NoDisplay=true
+X-GNOME-Autostart-Phase=Applications

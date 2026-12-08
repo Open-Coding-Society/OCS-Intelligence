@@ -65,9 +65,9 @@
     dest: /usr/share/backgrounds/ocs/ocs-cluster-wallpaper.svg
     mode: "0644"
 
-- name: Cluster commands (ocs-fleet, ocs-cockpit, ocs-wallpaper)
+- name: Cluster commands (ocs-fleet, ocs-cockpit, ocs-wallpaper, ocs-idle-lock)
   ansible.builtin.copy: {src: "desktop/{{ item }}", dest: "/usr/local/bin/{{ item }}", mode: "0755"}
-  loop: [ocs-fleet, ocs-cockpit, ocs-wallpaper]
+  loop: [ocs-fleet, ocs-cockpit, ocs-wallpaper, ocs-idle-lock]
 
 - name: App launchers (OCS Cockpit, Ray Dashboard)
   ansible.builtin.copy: {src: "desktop/{{ item }}", dest: "/usr/local/share/applications/{{ item }}", mode: "0644"}
@@ -138,29 +138,50 @@
     force: false
     mode: "0644"
 
-- name: Wallpaper user service and timer
+- name: User services and timers (live wallpaper every minute, idle lock every 30 s)
   become_user: "{{ ocs_desktop_user }}"
   ansible.builtin.copy: {src: "desktop/{{ item }}", dest: "~/.config/systemd/user/{{ item }}", mode: "0644"}
-  loop: [ocs-wallpaper.service, ocs-wallpaper.timer]
-  register: wallpaper_units
+  loop: [ocs-wallpaper.service, ocs-wallpaper.timer, ocs-idle-lock.service, ocs-idle-lock.timer]
+  register: user_units
 
-- name: Timer enabled (starts with ocs's user session)
+- name: Timers enabled (they start with ocs's user session)
   become_user: "{{ ocs_desktop_user }}"
   ansible.builtin.file:
-    src: ../ocs-wallpaper.timer
-    dest: ~/.config/systemd/user/timers.target.wants/ocs-wallpaper.timer
+    src: "../{{ item }}.timer"
+    dest: "~/.config/systemd/user/timers.target.wants/{{ item }}.timer"
     state: link
+  loop: [ocs-wallpaper, ocs-idle-lock]
 
-- name: Timer running now, if ocs is logged in
+- name: Timers running now, if ocs is logged in
   become_user: "{{ ocs_desktop_user }}"
   ansible.builtin.shell: |
     export XDG_RUNTIME_DIR=/run/user/$(id -u)
     [ -S "$XDG_RUNTIME_DIR/bus" ] || exit 0
     systemctl --user daemon-reload
-    systemctl --user is-active --quiet ocs-wallpaper.timer && [ "{{ wallpaper_units.changed }}" = False ] && exit 0
-    systemctl --user restart ocs-wallpaper.timer && echo started
-  register: wallpaper_timer
-  changed_when: "'started' in wallpaper_timer.stdout"
+    for t in ocs-wallpaper ocs-idle-lock; do
+      systemctl --user is-active --quiet $t.timer && [ "{{ user_units.changed }}" = False ] && continue
+      systemctl --user restart $t.timer && echo "started $t"
+    done
+  register: user_timers
+  changed_when: "'started' in user_timers.stdout"
+
+# --- Screen lock: GDM signs ocs in by itself (so the map, cockpit and timers survive a
+# reboot or power cut with nobody there) and the session locks right away; after 10 min idle
+# it locks again. Locked, the monitor stays on (after a ~25 s blank) showing the lock screen.
+- name: Lock right after an automatic login
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.copy: {src: desktop/ocs-lock-at-login.desktop, dest: ~/.config/autostart/ocs-lock-at-login.desktop, mode: "0644"}
+
+- name: GDM signs ocs in automatically (team decision 2026-12-08, with the lock above)
+  ansible.builtin.lineinfile:
+    path: /etc/gdm3/custom.conf
+    regexp: "^#?\\s*{{ item.key }}\\s*="
+    line: "{{ item.key }} = {{ item.value }}"
+    insertafter: '^\[daemon\]'
+  loop:
+    - {key: AutomaticLogin, value: "{{ ocs_desktop_user }}"}
+    - {key: AutomaticLoginEnable, value: "true"}
+  loop_control: {label: "{{ item.key }}"}
 
 # --- GNOME settings: loaded into the user's dconf (not locked) ------------------------------
 - name: Look settings file

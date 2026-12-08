@@ -112,6 +112,10 @@ blur=true
 [org/gnome/shell/extensions/blur-my-shell/applications]
 blur=false
 
+# The lock screen shows the live cluster map, so it isn't blurred.
+[org/gnome/shell/extensions/blur-my-shell/lockscreen]
+blur=false
+
 [org/gnome/shell/extensions/blur-my-shell/popup]
 static-blur=true
 

@@ -1,0 +1,7 @@
+# Lock #0's screen after OCS_IDLE_LOCK_SECONDS idle (ocs-idle-lock). Managed by Ansible (tasks/desktop_look.yml).
+[Unit]
+Description=OCS idle lock: lock the screen when idle (the monitor stays on)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ocs-idle-lock

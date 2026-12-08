@@ -36,10 +36,17 @@ Closing the window leaves the session running. Reopen it with **Super+Shift+Ente
 
 **Top bar:** Vitals shows CPU, memory, the hottest temperature and network. Click it for every sensor. Space Bar shows the workspaces.
 
+**Screen lock** (team decision, 2026-12-08):
+- After 10 minutes with no keyboard or mouse input, the screen locks (`ocs-idle-lock`, a user timer every 30 s).
+- The monitor goes dark for about 25 s, then comes back on the lock screen, which shows the live map unblurred. GNOME's own idle lock isn't used because it would blank the monitor for good.
+- GDM signs `ocs` in automatically, so after a reboot or power cut the map, cockpit and timers come back with nobody there. The session locks itself about 8 s after an automatic login.
+- To unlock, type `ocs`'s password. From a laptop: `loginctl unlock-session <id>` over SSH.
+
 ## Keys
 
 | Keys | Does |
 |---|---|
+| Super+L | Lock the screen now |
 | Super+Enter | New Ghostty terminal |
 | Super+Shift+Enter | The cockpit |
 | Super+1…4 | Go to workspace 1–4 |
