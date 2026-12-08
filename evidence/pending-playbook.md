@@ -84,7 +84,16 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
   - **Finding:** `applesmc temp20` reads 98 °C on every Mac mini, so the dashboard and Vitals use `coretemp` package temperature only (hottest CPU then 53 °C).
   - A repeat run of `desktop,monitoring,control,ssh_keys` gave `changed=0`.
 - **Head moves are written down** (team: an iMac may become the head): [set up the Mac minis](../docs/operations/set-up-mac-minis.md#move-the-head-to-another-machine-for-example-an-imac).
-- **Still open:** every node's exporter on `*:9100` is reachable from the whole OCS LAN. Monitoring for the rigs (GPU exporter, llama-server `/metrics`, reachable over NetBird only) is planned.
+- **To do later** (team, 2026-12-08):
+  - **Switch day (GS348):**
+    - set `ocs_metrics_link: wired` in #0's host_vars and rerun `--tags monitoring`;
+    - start the Ray head on #0 from a login shell (`/etc/profile.d/ocs-ray-head.sh` sets `RAY_PROMETHEUS_HOST`/`RAY_GRAFANA_HOST`), then check the wallpaper, `ocs-fleet` and Grafana show Ray nodes;
+    - when #29/#30 get power cables, add them to `ocs_metrics_nodes` and drop them from `OCS_FLEET_OUT` (`ocs-fleet`, `ocs-wallpaper`).
+  - **Optional:**
+    - Firewall the node exporters (`*:9100` on every Mac mini, open to the whole OCS LAN) so only #0 can scrape them.
+    - Add the rigs to Prometheus (GPU exporter, llama-server `/metrics`); the blueprint plans this, and the rigs are reachable over NetBird only.
+    - Scrub the ~19 MB video blobs from `b71ea37` out of git history. The team leans towards leaving them; only do it when no other session is pushing to `main`.
+  - **Check:** #16 was down at Prometheus's first scrape (2026-12-08, likely a reboot); confirm it's back with `health.py 16` or on the OCS Fleet dashboard.
 
 ### Inference and models
 
