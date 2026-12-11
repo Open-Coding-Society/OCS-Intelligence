@@ -1,5 +1,6 @@
 'use strict';
 
+const { effortFields } = require('./effort');
 const { Tiktoken } = require('js-tiktoken/lite');
 const ranks = require('js-tiktoken/ranks/o200k_base');
 
@@ -102,6 +103,7 @@ function completionBody(vscode, model, messages, options) {
         messages: wireMessages,
         max_tokens: model.maxOutputTokens,
         stream: true,
+        ...effortFields(model, options.modelConfiguration?.reasoningEffort),
     };
     if (tools.length > 0) {
         body.tools = tools;

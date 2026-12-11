@@ -1,6 +1,6 @@
 ---
 status: current
-last_verified: 2026-12-03
+last_verified: 2026-12-10
 ---
 
 # Coding with OCS
@@ -10,15 +10,26 @@ Use OCS Bonsai to explain code, make edits, and help with tests. Get the **stude
 ## Copilot Chat in VS Code
 
 1. Use VS Code 1.148 or newer and open a trusted local project folder.
-2. [Download the OCS Intelligence extension](https://github.com/Open-Coding-Society/OCS-Intelligence/releases/download/coding-agents-v0.1.0/ocs-intelligence-0.1.0.vsix). In the Extensions view, open the **…** menu and choose **Install from VSIX…**.
+2. Build extension 0.2.3 using the [package instructions below](#build-the-vs-code-package). In Extensions, open **… → Install from VSIX…** and select `ocs-intelligence-0.2.3.vsix`.
 3. Open the Command Palette, run **OCS Intelligence: Connect**, and enter the student API key.
-4. Open Copilot Chat. Select the **Copilot** harness and an OCS model in the model picker. Extension v0.2.0 offers **OCS Bonsai**, **OCS Qwen 3.8 27B**, and **OCS Qwen 3.6 35B-A3B** for text chat and coding. Ask it to explain a file, or ask it to make a small edit and review the proposed changes.
+4. In Copilot Chat, choose the **Copilot** harness and select **OCS Bonsai**, **OCS Inkling 2 Mini**, or **OCS Qwen 3.6 35B-A3B**.
+5. In the model picker, click the effort and context label beside the selected model (for example, **High · 33K** for Inkling in VS Code 1.149). Pick a value under **Effort Level**. You can change it between messages in the same chat.
+
+| Model | Effort choices in the Copilot harness |
+|---|---|
+| OCS Inkling 2 Mini | None (least reasoning), Minimal, Low, Medium, High (default), Extra High, Max. Inkling can still reason at its lowest setting. |
+| OCS Bonsai | Medium or Extra High (default). |
+| OCS Qwen 3.6 35B-A3B | None turns thinking off, Medium uses the server default, and High turns thinking on. |
+
+VS Code views that display the extension's own labels show **Model Default** to use the server setting and **Off** or **On** for Qwen.
 
 If you connected your key and the models are missing from the picker, open Settings, search for `@id:chat.agentHost.byokModels.enabled`, and enable the setting. Use **Chat: Manage Language Models** to check whether the OCS models are visible in the picker.
 
+Inkling shares its [context window](../reference/api.md) between Copilot’s instructions, tools, chat history, and the response. If a long conversation exceeds the input budget, start a fresh chat or remove attached context.
+
 Run **OCS Intelligence: Connect** again to replace the key or **OCS Intelligence: Remove API Key** to disconnect. If an organization manages your VS Code, it may control whether you can add model providers. [VS Code model providers](https://code.visualstudio.com/docs/agent-customization/model-providers)
 
-In WSL, SSH, or Dev Containers, install version 0.2.1 or newer inside the remote workspace so the extension runs where Copilot resolves its models. To use a locally built package, run **Extensions: Install from VSIX…** from the remote VS Code window. The terminal launcher also works inside the remote environment. [VS Code extension hosts](https://code.visualstudio.com/api/advanced-topics/extension-host)
+In WSL, SSH, or Dev Containers, install version 0.2.3 or newer inside the remote workspace so the extension runs where Copilot resolves its models. To use a locally built package, run **Extensions: Install from VSIX…** from the remote VS Code window. The terminal launcher also works inside the remote environment. [VS Code extension hosts](https://code.visualstudio.com/api/advanced-topics/extension-host)
 
 ## Terminal
 

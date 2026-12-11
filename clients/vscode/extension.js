@@ -4,11 +4,13 @@ const vscode = require('vscode');
 const profile = require('./profile.json');
 const { complete, validateConnection } = require('./client');
 const { completionBody, countTokens, toMessages } = require('./messages');
+const { effortSchema } = require('./effort');
 
 const vendor = 'ocs-intelligence';
 const secretName = 'studentApiKey';
 const models = [profile.model, ...profile.additionalModels].map(entry => ({
     ...entry,
+    configurationSchema: effortSchema(entry),
     capabilities: { toolCalling: true, imageInput: false },
 }));
 

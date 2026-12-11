@@ -34,7 +34,7 @@ function event(delta, finishReason = null) {
 test('checks model discovery and handles invalid keys and missing models', async t => {
     const modelByKey = {
         bonsai: 'bonsai2.5:27b',
-        'qwen-27b': 'qwen3.8:27b',
+        'inkling': 'inkling2-mini:26b',
         'qwen-35b': 'qwen3.6:35b-a3b',
         unknown: 'other-model',
     };
@@ -45,7 +45,7 @@ test('checks model discovery and handles invalid keys and missing models', async
         const id = modelByKey[auth.slice('Bearer '.length)];
         response.end(JSON.stringify({ data: id ? [{ id }] : [] }));
     });
-    for (const key of ['bonsai', 'qwen-27b', 'qwen-35b']) {
+    for (const key of ['bonsai', 'inkling', 'qwen-35b']) {
         await validateConnection(profile, key);
     }
     await assert.rejects(validateConnection(profile, 'wrong'), /rejected the API key/);

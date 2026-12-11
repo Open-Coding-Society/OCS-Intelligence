@@ -53,6 +53,7 @@ test('passes system instructions and tool history to Chat Completions', () => {
             new Text('Summarize it'),
         ] },
     ], {
+        modelConfiguration: { reasoningEffort: 'medium' },
         toolMode: 2,
         tools: [{ name: 'read_file', description: 'Read a file', inputSchema: { type: 'object' } }],
     });
@@ -67,6 +68,7 @@ test('passes system instructions and tool history to Chat Completions', () => {
         { role: 'user', content: 'Summarize it' },
     ]);
     assert.equal(body.tool_choice, 'required');
+    assert.equal(body.reasoning_effort, 'medium');
     assert.equal(body.tools[0].function.name, 'read_file');
     assert.equal(body.max_tokens, 4096);
 });
@@ -81,12 +83,60 @@ test('estimates the input budget for whole requests, including tool schemas', ()
     }), /exceeds the OCS Bonsai input budget/);
 });
 
-test('uses the selected Qwen ID and output limit in the request', () => {
+test('uses the selected model ID and output limit in the request', () => {
     assert.deepEqual(additionalModels.map(selected => {
         const body = completionBody(vscode, selected, [{ role: 1, content: 'Hello' }], {});
         return [body.model, body.max_tokens];
     }), [
-        ['qwen3.8:27b', 16384],
+        ['inkling2-mini:26b', 2048],
         ['qwen3.6:35b-a3b', 16000],
     ]);
+});
+
+test('maps every advertised picker value to its model request fields', () => {
+    const { effortSchema } = require('./effort');
+    const [inkling, qwen] = additionalModels;
+    const expected = [
+        [model, {
+            default: {},
+            medium: { reasoning_effort: 'medium' },
+            xhigh: { reasoning_effort: 'xhigh' },
+        }],
+        [inkling, {
+            default: {},
+            ...Object.fromEntries(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
+                .map(level => [level, { chat_template_kwargs: { reasoning_effort: level } }])),
+        }],
+        [qwen, {
+            medium: {},
+            none: { chat_template_kwargs: { enable_thinking: false } },
+            high: { chat_template_kwargs: { enable_thinking: true } },
+        }],
+    ];
+
+    for (const [selected, choices] of expected) {
+        const schema = effortSchema(selected).properties.reasoningEffort;
+        assert.deepEqual(schema.enum, Object.keys(choices));
+        assert.equal(schema.enumItemLabels.length, schema.enum.length);
+        assert.ok(schema.enum.includes(schema.default));
+
+        const messages = [{ role: 1, content: 'Hello' }];
+        const baseline = completionBody(vscode, selected, messages, {});
+        assert.ok(!('reasoning_effort' in baseline) && !('chat_template_kwargs' in baseline));
+        for (const [reasoningEffort, fields] of Object.entries({ ...choices, stale: {}, default: {} })) {
+            const body = completionBody(vscode, selected, messages, { modelConfiguration: { reasoningEffort } });
+            assert.deepEqual(body, { ...baseline, ...fields });
+        }
+    }
+});
+
+test('reserves output space within the Inkling worker context', () => {
+    const [inkling] = additionalModels;
+    assert.equal(inkling.maxInputTokens, 30720);
+    assert.equal(inkling.maxInputTokens + inkling.maxOutputTokens, 32768);
+    const longPrompt = [{ role: 1, content: ' input'.repeat(8300) }];
+    assert.equal(completionBody(vscode, inkling, longPrompt, {}).max_tokens, 2048);
+    assert.throws(() => completionBody(vscode, inkling, [
+        { role: 1, content: ' input'.repeat(30720) },
+    ], {}), /exceeds the OCS Inkling 2 Mini input budget/);
 });

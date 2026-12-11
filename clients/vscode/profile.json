@@ -10,12 +10,12 @@
   },
   "additionalModels": [
     {
-      "id": "qwen3.8:27b",
-      "name": "OCS Qwen 3.8 27B",
-      "family": "qwen",
-      "version": "3.8",
-      "maxInputTokens": 131072,
-      "maxOutputTokens": 16384
+      "id": "inkling2-mini:26b",
+      "name": "OCS Inkling 2 Mini",
+      "family": "inkling",
+      "version": "2",
+      "maxInputTokens": 30720,
+      "maxOutputTokens": 2048
     },
     {
       "id": "qwen3.6:35b-a3b",

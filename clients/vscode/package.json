@@ -2,7 +2,7 @@
   "name": "ocs-intelligence",
   "displayName": "OCS Intelligence",
   "description": "Use OCS Intelligence models in VS Code chat and Copilot Agent mode.",
-  "version": "0.2.1",
+  "version": "0.2.3",
   "publisher": "open-coding-society",
   "engines": {
     "vscode": "^1.148.0"
