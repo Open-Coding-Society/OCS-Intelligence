@@ -27,11 +27,11 @@ The table reflects the deployment templates. See [status](../status.md) for whic
 
 | `model` | Worker | Context | Notes |
 |---|---|---:|---|
-| `qwen3.8:27b` | A (Rig 1) | 163840 | A **reasoning model**: it streams hidden `reasoning_content` before `content`, so set `max_tokens` to 80 or more or the answer may be empty. |
+| `inkling2-mini:26b` | A (Rig 1) | 32768 | Inkling 2 Mini UD-IQ4_XS. It can emit `reasoning_content` before `content`; leave enough output tokens for the answer. |
 | `bonsai2.5:27b` | B (Rig 1) | 81920 | Ternary Bonsai 2.5 27B, text only. It can emit `reasoning_content` before `content`. |
 | `qwen3.6:35b-a3b` | Rig 2 | 524288, shared by 2 slots | Mixture-of-experts model on all 9 GPUs of Rig 2. |
 
-Context comes from `CONTEXT_SIZE` (`--ctx-size`) in the [worker env](./configuration.md#workers-rig-etcocs-intelligenceworker-env). Worker B uses its full context for one request at a time. For Rig 2, see [switching the model](../operations/deploy-rig.md#switching-rig-2s-model).
+Worker A’s context is set by its systemd drop-in; other contexts come from `CONTEXT_SIZE` in the [worker env](./configuration.md#workers-rig-etcocs-intelligenceworker-env). Worker B uses its full context for one request at a time. For Rig 2, see [switching the model](../operations/deploy-rig.md#switching-rig-2s-model).
 
 ## Responses and errors
 
@@ -52,7 +52,7 @@ If an upstream error happens **mid-stream**, the error arrives as an SSE event (
 
 - Content type `text/event-stream`. Chunks follow OpenAI's format and end with `data: [DONE]`.
 - The edge sends SSE keepalive comments about every 15 s while a stream is quiet. OpenAI clients ignore comments.
-- For `qwen3.8:27b`, `delta.reasoning_content` chunks come before `delta.content` chunks.
+- For `inkling2-mini:26b`, `delta.reasoning_content` chunks come before `delta.content` chunks.
 - Closing the connection leaves the line, or frees the GPU slot if you already had it.
 
 ## Rig-internal endpoints (not public)

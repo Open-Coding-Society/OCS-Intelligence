@@ -15,6 +15,22 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 
 ## Week of 2026-12-07
 
+### Inference and models
+
+#### 2026-12-10: Inkling 2 Mini Worker A cutover
+
+- Replaced Qwen on Rig 1 Worker A with Unsloth Inkling 2 Mini UD-IQ4_XS; its SHA-256 matched `374970bf6f151fc50da49419751c3e77b82e373a3b9445ded617bd386cd12163`. The deleted Qwen file was recovered from the running process, verified against its original SHA-256, and retained for rollback.
+- Worker A uses the separate upstream llama.cpp b13107 runtime, four GTX 1070s and an initial 8192-token context. The first buffer allocation failed on CUDA; llama.cpp retried without pipeline parallelism and loaded successfully. Its systemd drop-in caps host memory.
+- A direct 2+2 request returned 4. On EC2, the admission gateway and LiteLLM lane alias changed to `inkling2-mini:26b`; the public model list retained Bonsai and Rig 2. A public 3+4 request returned 7 and a public streaming request returned a complete answer. The first direct request measured 0.74 prompt and 2.04 generation tokens/s; this single cold request does not establish representative throughput.
+- Bonsai’s worker and configuration were left unchanged. Shared routing was restarted for the alias change. The previous routing files and Qwen model remain available for rollback. Context capacity, speed, and broader coding quality remain to be measured.
+
+
+#### 2026-12-10. Inkling context expansion
+
+- Expanded Worker A from 8,192 tokens to the limit listed in the [API model table](../docs/reference/api.md). The worker uses an 8-bit key and value cache and a prefill microbatch of 128. The launch retried without pipeline parallelism and reported one healthy slot. [Worker configuration](../infra/rig/ocs-llama-a.service.d/90-inkling.conf)
+- A direct completion returned the expected text and reached a normal stop. The packaged VS Code extension advertises 30,720 input tokens and reserves 2,048 for the response.
+- A direct 8,281-token request processed the full prompt and generated 64 tokens in 582.59 seconds. It reached the test's output limit before producing visible text. The worker remained healthy on 2026-12-11 with one 32,768-token slot and zero service restarts.
+
 ### Rigs and hardware
 
 #### 2026-12-07: the mastermac (#0) gets its desktop look, a live cluster wallpaper and a cockpit

@@ -1,11 +1,11 @@
 ---
 status: current
-last_verified: 2026-12-07
+last_verified: 2026-12-10
 ---
 
 # Status
 
-Rig 1 and EC2 were checked over NetBird SSH on **2026-11-30** for the [Bonsai cutover](../evidence/captures/2026-11-30-single-gpu-bonsai.md) and [context expansion](../evidence/captures/2026-11-30-bonsai-context-expansion.md). Rig 2's InferSSD API and both workers were checked over NetBird SSH on **2026-12-07**. See the [release comparison](../evidence/pending-playbook.md#2026-12-07-rig-2-inferssd-release-comparison) and the [last full hardware inventory](../evidence/captures/2026-10-19-rig2-ninth-gpu-driver-580.md).
+Rig 1 and EC2 were checked over NetBird SSH on **2026-12-10** for the Inkling cutover (see [pending playbook](../evidence/pending-playbook.md#2026-12-10-inkling-2-mini-worker-a-cutover)). Previously they were checked on **2026-11-30** for the [Bonsai cutover](../evidence/captures/2026-11-30-single-gpu-bonsai.md) and [context expansion](../evidence/captures/2026-11-30-bonsai-context-expansion.md). Rig 2's InferSSD API and both workers were checked over NetBird SSH on **2026-12-07**. See the [release comparison](../evidence/pending-playbook.md#2026-12-07-rig-2-inferssd-release-comparison) and the [last full hardware inventory](../evidence/captures/2026-10-19-rig2-ninth-gpu-driver-580.md).
 
 **How it works:** [architecture overview](./architecture/overview.md) · **Where things are:** [hosts](./reference/hosts.md), [configuration](./reference/configuration.md), [hardware](./architecture/hardware.md) · **How we got here:** [deployment log](../evidence/captures/2026-09-18-rig1-deployment-log.md) · **What's next:** [roadmap](./project/roadmap.md)
 
@@ -18,7 +18,7 @@ The [public API key cutover](../evidence/captures/2026-12-02-key-service-cutover
 | CUDA 12.6 toolkit on rig (`sm_61`/Pascal support) | ✅ Installed, verified |
 | `llama.cpp` CUDA runtimes | ✅ Worker B uses a separate PrismML build for Pascal (2026-11-30). See [workers](./architecture/workers.md#runtime-llamacpp) |
 | Model files (`/srv/ocs-intelligence/models/`) | ✅ Bonsai checksum verified and both retired Gemma 4 GGUFs removed (2026-11-30) |
-| Worker A (`qwen3.8:27b`, 4 GPUs, port 8081) | ✅ Running (2026-11-03). 8.7 tok/s generation, about 194 tok/s prefill on a 1.8k-token prompt. Since 2026-11-03: 4 GB prompt cache cap and speculative decoding, 37.2 tok/s when copying text ([evidence](../evidence/captures/2026-11-03-rig1-speed-tuning.md)) |
+| Worker A (`inkling2-mini:26b`, 4 GPUs, port 8081) | ✅ Inkling 2 Mini UD-IQ4_XS. The live slot reports the expanded context in the [API model table](./reference/api.md). A direct request passed after expansion on 2026-12-10. The cutover test generated about 2.0 tok/s. |
 | Worker B (`bonsai2.5:27b`, 1 GPU, port 8082) | ✅ Running on GPU 4 with one 81,920-token slot, a `q4_0` KV cache, and plain decoding. A public streamed request with 20,512 input tokens passed. [Evidence](../evidence/captures/2026-11-30-bonsai-context-expansion.md) |
 | Ollama (old single-worker path) | 🛑 Stopped (freed for the two new workers) |
 | FastAPI orchestrator (on the rig, `:9000`) | ✅ Running, healthy; routes both models |
@@ -30,11 +30,11 @@ The [public API key cutover](../evidence/captures/2026-12-02-key-service-cutover
 | Rig 2 `inferssd-systemd` (`Qwen3.8-Flash-Next-IQ4_XS`, GPU 0, port 8080) | ✅ Running inside Docker on native InferSSD `261203.454` with one 12,288-token slot, a `q8_0` KV cache, and reasoning disabled by default for coding. Verified the API from Rig 2 host loopback on 2026-12-07. [Access and reasoning opt-in](./guides/netbird-access.md#use-the-rig-2-inferssd-api) · [Launcher](../infra/rig2/inferssd-start.sh) |
 | Rig 2 orchestrator (`:9000`, one model) | ✅ Routes the Rig 2 model with a private integration credential. Its direct route rejects the revoked shared key. |
 | LiteLLM admin site | ✅ Public HTTPS sign-in with admin-only management. [Operator access](./operations/api-keys.md#operator-access) · [Verification](../evidence/captures/2026-12-03-litellm-admin-site.md) |
-| **Open issue:** Worker A throughput | ⚠️ 8.7 tok/s, *slower* than the 12.5 tok/s baseline. NCCL deferred. See below. |
+| **Open issue:** Worker A throughput | ⚠️ The first Inkling request was slow; measure representative workloads before tuning. |
 
-## Open issue: Worker A is slower than baseline
+## Historical issue: Qwen Worker A throughput
 
-This is the one thing standing between "technically works" and "actually done." Measured numbers are in the [deployment log](../evidence/captures/2026-09-18-rig1-deployment-log.md#measured-performance-live-worker-direct). Two candidate explanations, not yet root-caused:
+This section describes the former Qwen worker, not Inkling. Measured numbers are in the [deployment log](../evidence/captures/2026-09-18-rig1-deployment-log.md#measured-performance-live-worker-direct). Two candidate explanations, not yet root-caused:
 
 1. **Missing NCCL.** The build warned that without NCCL, multi-GPU reductions fall back to a slower path. Installing NCCL would need ~474 MB of downloads, and only CUDA 13.3/13.4-linked packages are available, not CUDA 12.6 (a version-mismatch risk). **NCCL is deferred** until after the public `/v1/` path is live.
 2. **One short, cold request isn't representative.** Only one very short prompt went through Worker A. `llama-bench` (already built and installed) would give a cleaner, repeatable number that separates decode speed from prompt processing and warm-up.
@@ -61,7 +61,7 @@ This is the one thing standing between "technically works" and "actually done." 
 In rough priority order. The full list is in the [roadmap](./project/roadmap.md#planned-not-built).
 
 1. **Issue student keys.** Operators can create individual keys using the [key operations guide](./operations/api-keys.md).
-2. **NCCL / Worker A throughput** remains deferred.
+2. **Inkling Worker A throughput** needs representative measurement.
 3. **Backups.** Confirm encrypted EC2 storage before enabling the timer.
 4. **Housekeeping:** `apt-get clean` on the rig.
 

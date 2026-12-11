@@ -11,7 +11,7 @@ Two `llama-server` processes on Rig 1, each pinned to its own GPU group. Configu
 
 | | Worker A | Worker B |
 |---|---|---|
-| Model | `qwen3.8:27b` (Q4_K_M, ~16.8 GB) | `bonsai2.5:27b` (PTQ1_0 MTP) |
+| Model | `inkling2-mini:26b` (UD-IQ4_XS, 15.7 GB) | `bonsai2.5:27b` (PTQ1_0 MTP) |
 | GPUs | 4 cards | 1 card |
 | Context | See [configuration](../reference/configuration.md#workers-rig-etcocs-intelligenceworker-env) | See [configuration](../reference/configuration.md#workers-rig-etcocs-intelligenceworker-env) |
 | Port | `127.0.0.1:8081` | `127.0.0.1:8082` |
@@ -22,10 +22,10 @@ The table describes the deployment templates. The split started as 5 + 2 GPUs wi
 ## Runtime: llama.cpp
 
 - **Why llama.cpp:** it still supports Pascal GPUs and serves an OpenAI-style API ([decision 0001](../decisions/0001-llama-cpp-over-vllm.md)).
-- **CUDA 12.6 is required.** CUDA 13 dropped `sm_61`: `nvcc fatal : Unsupported gpu architecture 'compute_61'`.
-- **Build:** both runtimes target `sm_61` with CUDA 12.6. Worker B uses the PrismML build for Bonsai's PTQ1_0 format. See [deploy the rig](../operations/deploy-rig.md#worker-bs-prismml-runtime).
-- **Gotcha:** the installed binary has an absolute RUNPATH into `/opt/llama.cpp/src/build/bin`. Don't delete the build directory.
-- **No NCCL.** The build warned multi-GPU performance will be worse. This is the leading suspect for Worker A's slow speed (below).
+- **Pascal support is required.** The rig has CUDA 12.6; CUDA 13 dropped `sm_61` compilation support.
+- **Build:** Worker A uses the upstream b13107 CUDA 12.8 package, which contains `sm_61` PTX and ran against the installed CUDA 12.6 libraries. Worker B uses the separate PrismML Pascal build for Bonsai's PTQ1_0 format. See [deploy the rig](../operations/deploy-rig.md#worker-bs-prismml-runtime).
+- **Gotcha:** the old Qwen rollback binary has an absolute RUNPATH into `/opt/llama.cpp/src/build/bin`. Don't delete that build directory.
+- **No NCCL in the former Qwen build.** Its multi-GPU performance was below baseline; this has not been established as the cause of Inkling performance.
 
 ## Flags that matter
 
@@ -38,8 +38,8 @@ The table describes the deployment templates. The split started as 5 + 2 GPUs wi
 | `--flash-attn on` | **Must have a value** in this llama.cpp version. A bare `--flash-attn` swallowed `--metrics` as its value and crash-looped the service. |
 | `--api-key ${WORKER_API_KEY}` | Only the orchestrator knows this secret |
 | `--metrics --slots` | Prometheus metrics and slot inspection, for future monitoring |
-| `--cache-ram 4096` | Caps each worker's saved prompts in host RAM. The 8 GB default on both workers can exceed the rig's 16 GB, and the kernel's OOM killer stopped `llama-server` 8 times from 2026-10-20 to 2026-11-02 ([evidence](../../evidence/captures/2026-11-03-rig1-speed-tuning.md)) |
-| `--spec-type ngram-mod …` (A only) | Drafts tokens by matching earlier text, with no extra model. It speeds up copying and editing existing code and didn't slow free generation in the same test ([evidence](../../evidence/captures/2026-11-03-rig1-speed-tuning.md)) |
+| `--cache-ram 4096` (B) | Caps Worker B's saved prompts in host RAM. Worker A disables the prompt cache. The 8 GB default on both workers can exceed the rig's 16 GB, and the kernel's OOM killer stopped `llama-server` 8 times from 2026-10-20 to 2026-11-02 ([evidence](../../evidence/captures/2026-11-03-rig1-speed-tuning.md)) |
+| `--spec-type ngram-mod …` (former Qwen A) | Previously used for copying and editing existing code; not enabled for Inkling ([evidence](../../evidence/captures/2026-11-03-rig1-speed-tuning.md)). |
 | `UnsetEnvironment=GGML_CUDA_P2P` | Makes sure forced CUDA peer-to-peer isn't turned on. Some motherboard/IOMMU combinations fail or corrupt output with it. Only enable it after P2P tests pass for every GPU pair and a correctness soak passes ([original plan](../archive/inference-orchestrator-deployment-4plus3.md)). |
 
 ## Performance

@@ -1,10 +1,10 @@
 model_list:
-  - model_name: "qwen3.8:27b"
+  - model_name: "inkling2-mini:26b"
     litellm_params:
       <<: &admission_gateway
         api_base: http://127.0.0.1:9100/v1
         api_key: os.environ/GATEWAY_INBOUND_API_KEY
-      model: "openai/qwen3.8:27b"
+      model: "openai/inkling2-mini:26b"
     model_info: &local_model
       input_cost_per_token: 0.0
       output_cost_per_token: 0.0
