@@ -42,7 +42,10 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 - **Addresses:** #29 wired `.215`, Wi-Fi `.242`, NetBird 100.75.64.167; #30 wired `.162`, Wi-Fi `.232`, NetBird 100.75.244.67. These are DHCP leases, not the planned reservations yet.
 - **Gaps:** the stick's playbook is from 2026-12-01, so it has no Wi-Fi watchdog, monitoring or `ocs_authorized_keys` (#0's key isn't on them yet). A normal Ansible run from #0 or the laptop will add them.
 - **Lesson:** the FIX stick's 14-day key can run out mid-batch. Check its expiry before a batch, or plan to join NetBird remotely.
-- **Still to do:** run the full playbook on #29/#30; add their reservations (`.39`/`.79`, `.40`/`.80`; add to `ocs_metrics_nodes`, drop from `OCS_FLEET_OUT`), then point Ray at `.10+N` and start the head on #0.
+- **Full playbook from #0:** #0's control-node key added to both by hand (laptop key, through #0), then `site.yml --limit ocs-intelligence-macmini-29,ocs-intelligence-macmini-30` from #0: `failed=0`, `unreachable=0` on both.
+- **Counted as in use:** `health.py` `FLEET` is now #0-#30, #0's `ocs_metrics_nodes` is `range(0, 31)` (`--tags monitoring` on #0: `failed=0`), and `ocs-fleet`/the static wallpaper no longer mark #29/#30 out of use by default.
+- **health.py on #0 afterwards:** 29 of 31 OK; #29 and #30 "unreachable on LAN (.79 / .39)", because they're still on DHCP leases, not reservations.
+- **Still to do:** add their reservations (`.39`/`.79`, `.40`/`.80`) with `reservations.py --apply` and renew their leases; then point Ray at `.10+N` and start the head on #0.
 
 ## Week of 2026-12-07
 
