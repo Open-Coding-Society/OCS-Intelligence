@@ -42,7 +42,7 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 - **Addresses:** #29 wired `.215`, Wi-Fi `.242`, NetBird 100.75.64.167; #30 wired `.162`, Wi-Fi `.232`, NetBird 100.75.244.67. These are DHCP leases, not the planned reservations yet.
 - **Gaps:** the stick's playbook is from 2026-12-01, so it has no Wi-Fi watchdog, monitoring or `ocs_authorized_keys` (#0's key isn't on them yet). A normal Ansible run from #0 or the laptop will add them.
 - **Lesson:** the FIX stick's 14-day key can run out mid-batch. Check its expiry before a batch, or plan to join NetBird remotely.
-- **Still to do:** run the full playbook on #29/#30; add their reservations ( `.39`/`.79`, `.40`/`.80`; add to `ocs_metrics_nodes`, drop from `OCS_FLEET_OUT`), then point Ray at `.10+N` and start the head on #0.
+- **Still to do:** run the full playbook on #29/#30; add their reservations (`.39`/`.79`, `.40`/`.80`; add to `ocs_metrics_nodes`, drop from `OCS_FLEET_OUT`), then point Ray at `.10+N` and start the head on #0.
 
 ## Week of 2026-12-07
 
