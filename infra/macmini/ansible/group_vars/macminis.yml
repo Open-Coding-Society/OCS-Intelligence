@@ -11,9 +11,11 @@ ocs_wifi_ssid: "{{ lookup('ansible.builtin.ini', 'MACMINI_WIFI_SSID', type='prop
 ocs_wifi_password: "{{ lookup('ansible.builtin.ini', 'MACMINI_WIFI_PASSWORD', type='properties', file=ocs_env_file, default='', interpolation=false) }}"
 ocs_netbird_setup_key: "{{ lookup('ansible.builtin.ini', 'NETBIRD_MACMINI_SETUP_KEY', type='properties', file=ocs_env_file, default='', interpolation=false) }}"
 
-# Network: Wi-Fi is the main link (lower metric wins the default route); wired stays up as backup.
-ocs_wifi_metric: 100
-ocs_wired_metric: 200
+# Network: wired (through the GS348 switch, decision 0016) is the main link; the lower metric
+# wins both the default route and the 192.168.8.0/24 route, so Mac-to-Mac traffic uses the
+# cable. Wi-Fi stays up as the backup (watchdog-protected).
+ocs_wired_metric: 100
+ocs_wifi_metric: 200
 ocs_wifi_regdomain: US
 # false on a desktop Mac mini (the mastermac, #0): NetworkManager stays in charge and
 # just gets a saved OCS_Intel Wi-Fi connection (tasks/network_desktop.yml).

@@ -27,7 +27,7 @@
     fail_msg: "No wl* interface. Check `dkms status` and `lsmod | grep wl`: {{ ansible_interfaces }}"
   when: ocs_wifi_on | bool
 
-- name: Write the netplan (Wi-Fi main, wired backup)
+- name: Write the netplan (wired main, Wi-Fi backup)
   ansible.builtin.template:
     src: 01-ocs.yaml.j2
     dest: /etc/netplan/01-ocs.yaml

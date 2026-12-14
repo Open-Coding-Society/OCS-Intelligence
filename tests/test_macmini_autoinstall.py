@@ -260,7 +260,8 @@ def test_health_check_flags_real_problems_only():
     assert "clock not synced" in p and "not running: docker" in p and "temp_c=91" in p
     assert any(x.startswith("NetBird offline") for x in p) and health.wifi_broken(p)
     assert health.problems(7, {"reached": None}, nb)[0].startswith("unreachable")
-    # #25 is wired-first: internet via the cable is right for it, wrong for the others
-    assert health.problems(25, {**good, "host": "ocs-intelligence-macmini-25", "wifi_ip": "192.168.8.75",
-                                "wired_ip": "192.168.8.35", "route_dev": "enp3s0f0"}, None) == []
+    # Wired is the main link whenever the cable is in; Wi-Fi only without it
+    wired = {**good, "wired_ip": "192.168.8.17", "route_dev": "enp3s0f0"}
+    assert health.problems(7, wired, None) == []
+    assert any("goes via wlp2s0" in x for x in health.problems(7, {**wired, "route_dev": "wlp2s0"}, None))
     assert any("goes via enp3s0f0" in x for x in health.problems(7, {**good, "route_dev": "enp3s0f0"}, None))

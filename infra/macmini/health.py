@@ -30,9 +30,6 @@ KNOWN = Path(os.environ.get("OCS_KNOWN_HOSTS", Path.home() / ".ssh/known_hosts_o
 PREFIX = "192.168.8."
 WIRED_BASE, WIFI_BASE = 10, 50          # as in ansible/reservations.py
 FLEET = range(0, 29)                     # #0 (the mastermac) and #1-#28
-# Cable preferred when plugged in: silver (the download cache), and the mastermac
-# (#0, a desktop: NetworkManager's defaults put wired before Wi-Fi).
-WIRED_FIRST = {0, 25}
 RAY = "2.60.0"
 SERVICES = ["netbird", "mbpfan", "docker", "zramswap", "macmini-autoresume", "chrony", "ocs-wifi-watchdog.timer"]
 WIFI_RESTARTS_PER_DAY = 3     # more than this many watchdog restarts in 24 h: flag it
@@ -51,7 +48,8 @@ iw dev wlp2s0 link 2>/dev/null | grep -q '^Connected' && echo wifi_assoc=yes || 
 sleep "$(awk 'BEGIN{srand(); printf "%.2f", rand()*3}')"
 r=no; for t in 1 2 3; do ping -c 3 -i 0.3 -W 2 -I wlp2s0 192.168.8.1 >/dev/null 2>&1 && { r=yes; break; }; sleep 2; done
 # Pings can still be dropped when many ask at once; a TCP connect to the router's DNS
-# port isn't. It only counts if traffic to the router leaves by Wi-Fi.
+# port isn't. It only counts if traffic to the router leaves by Wi-Fi, which since the switch
+# (wired main, 2026-12-14) is only when the cable is out.
 if [ "$r" = no ] && ip -4 route get 192.168.8.1 | grep -q 'dev wlp2s0' && nc -z -w 3 192.168.8.1 53 2>/dev/null; then r=yes; fi
 echo "wifi_router=$r"
 echo "route_dev=$(ip -4 route show default | awk '{for(i=1;i<=NF;i++){if($i=="dev")d=$(i+1);if($i=="metric")m=$(i+1)}; print (m==""?0:m), d}' | sort -n | head -n 1 | cut -d' ' -f2)"
@@ -140,8 +138,10 @@ def problems(n: int, h: dict, nb: dict[str, dict] | None) -> list[str]:
         p.append("Wi-Fi has no address")
     if h.get("wired_ip") and h["wired_ip"] != wired_want:
         p.append(f"wired on {h['wired_ip']}, not {wired_want}")
-    want_dev = "enp3s0f0" if n in WIRED_FIRST else "wlp2s0"
-    if h.get("route_dev") and h["route_dev"] != want_dev and not (n in WIRED_FIRST and not h.get("wired_ip")):
+    # Wired is the main link on every Mac mini since the GS348 switch (decision 0016);
+    # Wi-Fi carries the traffic only when the cable is out.
+    want_dev = "enp3s0f0" if h.get("wired_ip") else "wlp2s0"
+    if h.get("route_dev") and h["route_dev"] != want_dev:
         p.append(f"internet goes via {h['route_dev']}, not {want_dev}")
     if h.get("failed_units", "").strip():
         p.append("failed: " + h["failed_units"].strip())

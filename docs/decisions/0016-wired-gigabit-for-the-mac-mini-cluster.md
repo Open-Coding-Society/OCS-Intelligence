@@ -49,6 +49,7 @@ We chose **option 3**, because training needs all-to-all bandwidth, which only a
   - NETGEAR GS348 48-port switch ([B071KWTT8N](https://www.amazon.com/dp/B071KWTT8N))
   - 3 packs of Ethernet cables ([B0F2RZF2Y5](https://www.amazon.com/dp/B0F2RZF2Y5))
   - 4 white Mac mini power cables ([B0GXKCKJDR](https://www.amazon.com/dp/B0GXKCKJDR)), so #29 and #30 can come back into use, which puts 31 Mac minis on the switch. That needs 32 Ethernet cables, counting the one to the router.
+- **Installed** (2026-12-14): #0-#28 cabled into the GS348 by the team. Every port at 1000 Mb/s full duplex with no errors. Route metrics swapped fleet-wide (wired 100, Wi-Fi 200). 14 simultaneous iperf3 pairs each ran at 939-941 Mb/s, 13.16 Gb/s in total ([log](../../evidence/pending-playbook.md)).
 - **One cluster on one switch.** Splitting the 29 machines into two Ray clusters on the same non-blocking switch gives no speed gain and stops any job from using all 29. A group can be set aside inside one cluster with Ray resource labels.
 
 ## Consequences

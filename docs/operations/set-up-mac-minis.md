@@ -5,7 +5,7 @@ last_verified: 2026-11-12
 
 # How to set up the Mac minis after flashing (FIX stick, then Ansible)
 
-By the end, every Mac mini is named `ocs-intelligence-macmini-N`, is on the OCS LAN over Wi-Fi with wired as backup, has joined NetBird, and runs the same baseline: build tools, Docker, uv, Python 3.12, and Ray 2.60.0. The same playbook sets them all up, so a change is made once, in [`infra/macmini/ansible/`](../../infra/macmini/ansible/), and rerun.
+By the end, every Mac mini is named `ocs-intelligence-macmini-N`, is on the OCS LAN over the wired switch with Wi-Fi as backup, has joined NetBird, and runs the same baseline: build tools, Docker, uv, Python 3.12, and Ray 2.60.0. The same playbook sets them all up, so a change is made once, in [`infra/macmini/ansible/`](../../infra/macmini/ansible/), and rerun.
 
 **Draft:** tested on one Mac mini, `ocs-intelligence-macmini-25` ("silver"), on 2026-11-12/13. The playbook ran to the end. A rerun changed nothing, Wi-Fi alone worked with the cable unplugged, and NetBird and Ray were checked on the machine. Reboot and power-cut recovery over Wi-Fi alone both worked (2026-11-13). The FIX stick's current version, which has no prompt, and naming from the serial table aren't tested on a new machine yet. See the [pending playbook](../../evidence/pending-playbook.md).
 
@@ -93,7 +93,7 @@ It's safe to rerun. The first run on a machine takes a while (a full upgrade, a 
 |---|---|
 | `base` | Point apt at the cache when it answers, wait for unattended-upgrades, repair an interrupted install, upgrade, reboot if needed, the package list in [`group_vars/macminis.yml`](../../infra/macmini/ansible/group_vars/macminis.yml), `ocs` in the `docker` group, open-file limits, cluster sysctls, zram swap, `mbpfan` fan control, power-on after a power cut, never sleep |
 | `hostname` | `ocs-intelligence-macmini-N` when `macmini_number` is set |
-| `network` | Right after `hostname`, so the cable can come out early: loads the `wl` Wi-Fi driver (built in `base`), then one netplan: Wi-Fi on `MACMINI_WIFI_SSID` (route metric 100, the main link) and wired DHCP (metric 200, the backup). Checks Wi-Fi reaches the router; from the stick, then says the cable can come out |
+| `network` | Right after `hostname`, so the cable can come out early: loads the `wl` Wi-Fi driver (built in `base`), then one netplan: wired DHCP (route metric 100, the main link, through the GS348 switch) and Wi-Fi on `MACMINI_WIFI_SSID` (metric 200, the backup). Checks Wi-Fi reaches the router; from the stick, then says the cable can come out |
 | `cache` | Only on the cache host (silver, `ocs_cache_server: true` in `host_vars`): `apt-cacher-ng` on `:3142`, plus the locked wheels and the pinned `uv` on `http://<host>:8090/`. The others use it when it answers, and the internet when it doesn't (apt through `Proxy-Auto-Detect`; https repos such as NetBird's always go direct). |
 | `python` | uv from Astral's installer (pinned version, `/usr/local/bin`), Python 3.12 managed by uv, and `/opt/ocs/venv` synced to [`cluster-requirements.txt`](../../infra/macmini/ansible/files/cluster-requirements.txt) |
 | `netbird` | NetBird from its apt repo, as a service, joined with the setup key |
@@ -112,7 +112,7 @@ To add a Python package for every node: edit `cluster-requirements.in`, re-lock 
 ## Check it worked
 
 - The playbook ends with `failed=0`. `ray_check` prints `ray 2.60.0 python 3.12.… result 285`.
-- On the Mac mini: `ip -4 route` shows the default route on the Wi-Fi interface (`wlp2s0`) with metric 100, and a second one on `enp3s0f0` with metric 200.
+- On the Mac mini: `ip -4 route` shows the default route on the wired interface (`enp3s0f0`) with metric 100, and a second one on `wlp2s0` with metric 200. Without a cable, only the Wi-Fi one.
 - `netbird status` shows `Management: Connected`, and the peer shows up in the `ocs-macminis` group.
 
 ## The mastermac (#0)
@@ -123,7 +123,7 @@ To add a Python package for every node: edit `cluster-requirements.in`, re-lock 
 - **Desktop look and cluster-head tools:** [`desktop_look.yml`](../../infra/macmini/ansible/tasks/desktop_look.yml) (also tag `desktop`) installs Ghostty, starship, fastfetch and four pinned shell extensions, loads the look into `ocs`'s dconf, and adds the live cluster wallpaper (`ocs-wallpaper`, a user timer) and the cockpit (`ocs-fleet` + `btop` in tmux). How to use and change it: [the mastermac's desktop](../guides/mastermac-desktop.md).
 - **Control node** (team decision 2026-12-08): [`control_node.yml`](../../infra/macmini/ansible/tasks/control_node.yml) (tag `control`) clones this repo to `~ocs/OCS-Intelligence` and writes a `.env` there (0600) with only `MACMINI_SUDO_PASSWORD` and the Wi-Fi pair. It also copies `inventory.py`'s known-hosts files and makes an SSH key, which every Mac mini accepts through `ocs_authorized_keys` in [`group_vars/macminis.yml`](../../infra/macmini/ansible/group_vars/macminis.yml) (tag `ssh_keys`, on all 29 since 2026-12-08). The NetBird API token stays on laptops, so `health.py` on #0 skips its NetBird column. On #0: `cd ~/OCS-Intelligence && git pull`, then the same commands as below.
 - **Monitoring:** [`monitoring.yml`](../../infra/macmini/ansible/tasks/monitoring.yml) (tag `monitoring`) installs Prometheus and Grafana, both on `127.0.0.1` ([ports](../reference/hosts.md#ports)).
-  - Prometheus scrapes every Mac mini's node exporter at its reservation (`ocs_metrics_link`: `wifi` now, `wired` after the switch) and Ray's metrics through the head's discovery file, with Ray's token. Retention is 90 days.
+  - Prometheus scrapes every Mac mini's node exporter at its reservation (`ocs_metrics_link: wired` since the switch, 2026-12-14) and Ray's metrics through the head's discovery file, with Ray's token. Retention is 90 days.
   - Grafana opens on *OCS Fleet*. The SMC's temperature sensor `applesmc temp20` reads a constant 98 °C on every Mac mini, so temperatures come from `coretemp` only.
   - Grafana's first start takes about 3 minutes (database migrations).
 - **Getting in the first time:** a desktop install has no SSH server. On 2026-12-01 a one-time script did it (fetched with `wget` from silver's cache, then removed): it installed `openssh-server`, made sure user `ocs` exists and is a sudoer, and added the laptop's public key to `~ocs/.ssh/authorized_keys`. After a reflash, do the same by hand.

@@ -13,6 +13,27 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 
 **Sprint 4 was written up on 2026-10-23.** Its hardware and inference entries moved into [the hardware playbook](./sprint4/2026-10-19-rig-hardware-ninth-gpu-driver-580.md) and [the inference playbook](./sprint4/2026-10-15-inference-on-both-rigs.md). Everything below feeds Sprint 5 ([plan](../docs/project/roadmap.md#sprint-5-plan)).
 
+## Week of 2026-12-14
+
+### Networking and access
+
+#### 2026-12-14: Mac minis on the GS348 switch; wired is now the main link (decision 0016)
+- **Wiring (team):** every Mac mini (#0-#28) is cabled into the NETGEAR GS348, with one cable to the router.
+- **Link check, all 29:** each wired port came up at **1000 Mb/s full duplex**, with zero receive/transmit/CRC errors. Every Mac mini was still on its reservation (wired `.10+N`, Wi-Fi `.50+N`).
+- **What was wrong:** 27 of 29 still had Wi-Fi as the main link (metric 100, wired 200). Only #0 (NetworkManager) and #25 (silver, `host_vars` override) preferred the cable. The Wi-Fi metric also wins the `192.168.8.0/24` route, so even traffic to another Mac mini's *wired* address left over Wi-Fi (`ip route get 192.168.8.13` on #2: `dev wlp2s0`). Measured #2 → #3 wired address: **35 Mb/s**.
+- **Fix:**
+  - `group_vars/macminis.yml`: `ocs_wired_metric: 100`, `ocs_wifi_metric: 200` for everyone. Silver's override was dropped as redundant.
+  - Applied with `--tags network`, #2 first (wired default route at metric 100, Wi-Fi still reaching the router at 200), then the other 26 (`failed=0`, `unreachable=0`). #0 left as is.
+  - `health.py` now expects the default route on the cable wherever there's a wired address (the `{0, 25}` exception list is gone), and on Wi-Fi only when the cable is out.
+- **Results:**
+  - #2 → #25 after the fix: **941 Mb/s**.
+  - **14 pairs at once** (#1→#2 … #27→#28, iperf3, 10 s): every pair 939-941 Mb/s, **13.16 Gb/s in total**. The switch is non-blocking, as expected.
+  - #0 → #14: 939 Mb/s, ping 0.29-0.57 ms; #0's internet goes over the cable.
+  - `health.py`: every network check passes on all 29. The only flag is "reboot pending (updates)" on 23 of them (kernel/library updates from unattended-upgrades).
+- **Monitoring:** #0's Prometheus now scrapes the wired addresses (`ocs_metrics_link: wired`, `--tags monitoring`): 28 of 29 up.
+- **#27 dropped off** at 09:56 (wired, Wi-Fi and NetBird at once) while the team was working on power cables for #29/#30. Nothing was being run on it at the time. Power suspected; to check.
+- **Still to do:** set up #29/#30 (reservations `.39`/`.79`, `.40`/`.80`; add to `ocs_metrics_nodes`, drop from `OCS_FLEET_OUT`), point Ray at `.10+N` and start the head on #0, and reboot for the pending updates.
+
 ## Week of 2026-12-07
 
 ### Inference and models
