@@ -8,7 +8,7 @@ ocs_control_node: true
 ocs_monitoring_server: true
 ocs_lan_prefix: 192.168.8
 ocs_metrics_link: wired              # every node on the GS348 since 2026-12-14 (decision 0016)
-ocs_metrics_nodes: "{{ range(0, 29) | list }}"   # #0-#28; #29/#30 when they get power cables
+ocs_metrics_nodes: "{{ range(0, 31) | list }}"   # #0-#30
 ocs_prometheus_retention: 90d
 ocs_grafana_admin_password: "{{ lookup('ansible.builtin.ini', 'MASTERMAC_GRAFANA_ADMIN_PASSWORD', type='properties', file=ocs_env_file, default='', interpolation=false) }}"
 

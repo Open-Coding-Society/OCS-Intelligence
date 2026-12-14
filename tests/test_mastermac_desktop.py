@@ -33,7 +33,8 @@ def test_parse_range():
     assert fleet.parse_range("5") == [5]
 
 
-def test_render_counts_only_nodes_in_use():
+def test_render_counts_only_nodes_in_use(monkeypatch):
+    monkeypatch.setattr(fleet, "OUT", {29, 30})  # nodes set out of use with OCS_FLEET_OUT
     nodes = fleet.NODES
     state = {
         "wired": {n: (0.5 if n in (0, 25) else None) for n in nodes},

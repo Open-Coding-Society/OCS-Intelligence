@@ -40,7 +40,7 @@ LIVE = Path.home() / ".local/share/ocs/cluster-wallpaper.svg"
 STATE = Path.home() / ".cache/ocs-wallpaper.json"
 
 
-def static_state(ring: int = 30, out: tuple[int, ...] = (29, 30)) -> dict:
+def static_state(ring: int = 30, out: tuple[int, ...] = ()) -> dict:
     """No probe: every node in use drawn as up, none in Ray."""
     return {"static": True, "ray_running": False,
             "nodes": {str(n): {"wired": None, "wifi": 1.0, "ray": False, "out": n in out}

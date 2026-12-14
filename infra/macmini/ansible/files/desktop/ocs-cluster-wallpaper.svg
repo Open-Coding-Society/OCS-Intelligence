@@ -41,6 +41,8 @@
 <line x1="1310" y1="520" x2="1060.6" y2="376.0" stroke="url(#spoke)" stroke-width="1.2"/>
 <line x1="1310" y1="520" x2="1096.0" y2="327.3" stroke="url(#spoke)" stroke-width="1.2"/>
 <line x1="1310" y1="520" x2="1140.7" y2="287.0" stroke="url(#spoke)" stroke-width="1.2"/>
+<line x1="1310" y1="520" x2="1192.9" y2="256.9" stroke="url(#spoke)" stroke-width="1.2"/>
+<line x1="1310" y1="520" x2="1250.1" y2="238.3" stroke="url(#spoke)" stroke-width="1.2"/>
 <circle cx="1310.0" cy="220.0" r="11" fill="#b4befe" opacity="0.12"/>
 <circle cx="1310.0" cy="220.0" r="6.5" fill="#b4befe"/>
 <text x="1310.0" y="190.0" text-anchor="middle" font-family="JetBrains Mono" font-size="12" fill="#a6adc8" opacity="0.75">01</text>
@@ -125,10 +127,12 @@
 <circle cx="1133.7" cy="277.3" r="11" fill="#b4befe" opacity="0.12"/>
 <circle cx="1133.7" cy="277.3" r="6.5" fill="#b4befe"/>
 <text x="1113.7" y="253.8" text-anchor="middle" font-family="JetBrains Mono" font-size="12" fill="#a6adc8" opacity="0.75">28</text>
-<circle cx="1188.0" cy="245.9" r="7" fill="#11111b" stroke="#6c7086" stroke-width="1.5" stroke-dasharray="3 3"/>
-<text x="1174.1" y="218.9" text-anchor="middle" font-family="JetBrains Mono" font-size="12" fill="#6c7086" opacity="0.6">29</text>
-<circle cx="1247.6" cy="226.6" r="7" fill="#11111b" stroke="#6c7086" stroke-width="1.5" stroke-dasharray="3 3"/>
-<text x="1240.6" y="197.3" text-anchor="middle" font-family="JetBrains Mono" font-size="12" fill="#6c7086" opacity="0.6">30</text>
+<circle cx="1188.0" cy="245.9" r="11" fill="#b4befe" opacity="0.12"/>
+<circle cx="1188.0" cy="245.9" r="6.5" fill="#b4befe"/>
+<text x="1174.1" y="218.9" text-anchor="middle" font-family="JetBrains Mono" font-size="12" fill="#a6adc8" opacity="0.75">29</text>
+<circle cx="1247.6" cy="226.6" r="11" fill="#b4befe" opacity="0.12"/>
+<circle cx="1247.6" cy="226.6" r="6.5" fill="#b4befe"/>
+<text x="1240.6" y="197.3" text-anchor="middle" font-family="JetBrains Mono" font-size="12" fill="#a6adc8" opacity="0.75">30</text>
 <circle cx="1310" cy="520" r="90" fill="url(#glow)"/>
 <circle cx="1310" cy="520" r="26" fill="#1e1e2e" stroke="#fab387" stroke-width="2.5"/>
 <circle cx="1310" cy="520" r="15" fill="#fab387"/>
@@ -137,5 +141,5 @@
 <rect x="120" y="848" width="4" height="96" fill="#fab387"/>
 <text x="144" y="874" font-family="JetBrains Mono" font-size="15" font-weight="bold" fill="#fab387" letter-spacing="5">OCS INTELLIGENCE</text>
 <text x="142" y="916" font-family="Inter" font-size="40" font-weight="300" fill="#cdd6f4" letter-spacing="-0.5">mastermac</text>
-<text x="144" y="942" font-family="JetBrains Mono" font-size="13" fill="#6c7086" letter-spacing="1">cluster head · 1 switch · 28 workers · ray</text>
+<text x="144" y="942" font-family="JetBrains Mono" font-size="13" fill="#6c7086" letter-spacing="1">cluster head · 1 switch · 30 workers · ray</text>
 </svg>
