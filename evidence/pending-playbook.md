@@ -34,7 +34,15 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 - **#27 dropped off** at 09:56 (wired, Wi-Fi and NetBird at once) while the team was working on power cables for #29/#30. Nothing was being run on it at the time. Power suspected; to check.
 - **#27 came back** (team): wired main link at 1 Gb/s with the new metrics; its power cycle also cleared its pending updates. #20 also showed a fresh boot without being rebooted by us (likely the same cable work).
 - **Pending-update reboots** (team-approved): 22 Mac minis (#1-#9, #11-#15, #17-#19, #22-#24, #26, #28) with the Ansible `reboot` module. Started five at a time; the team asked for all at once partway, so the last two went together. All came back. `health.py` afterwards: **29 of 29 OK**, all 29 wired links at 1000 Mb/s full duplex.
-- **Still to do:** set up #29/#30 (reservations `.39`/`.79`, `.40`/`.80`; add to `ocs_metrics_nodes`, drop from `OCS_FLEET_OUT`), then point Ray at `.10+N` and start the head on #0.
+
+#### 2026-12-14: #29 and #30 flashed and set up (FIX stick + remote NetBird join)
+- **Flash and FIX stick (team):** both installed from the autoinstall stick; the FIX stick (built 2026-12-01) then ran the playbook on each machine. The autoinstall itself needs no NetBird key (offline install).
+- **What failed:** the FIX stick's NetBird key (`NETBIRD_MACMINI_STICK_KEY`, 14 days) expired at 10:10 PST, mid-batch. Both machines ran every step up to `netbird up`, which failed ("setup key is invalid"); #30 gave up after 5 tries and #29 kept retrying.
+- **Fix (remote, nothing typed at the machines):** a new NetBird key limited to 2 uses and 1 day (`apply.setup_key("ocs-macminis", days=1, uses=2)`). We reached both machines through #0 (`ssh` with #0 as the jump host, using the laptop key from the ISO), ran `netbird up` with the key in a root-only file that was deleted afterwards, reset the try counters and restarted `ocs-bootstrap`. Both then finished on their own: `DONE as ocs-intelligence-macmini-29` (11:27) and `-30` (11:31), Ray check `result 285`.
+- **Addresses:** #29 wired `.215`, Wi-Fi `.242`, NetBird 100.75.64.167; #30 wired `.162`, Wi-Fi `.232`, NetBird 100.75.244.67. These are DHCP leases, not the planned reservations yet.
+- **Gaps:** the stick's playbook is from 2026-12-01, so it has no Wi-Fi watchdog, monitoring or `ocs_authorized_keys` (#0's key isn't on them yet). A normal Ansible run from #0 or the laptop will add them.
+- **Lesson:** the FIX stick's 14-day key can run out mid-batch. Check its expiry before a batch, or plan to join NetBird remotely.
+- **Still to do:** run the full playbook on #29/#30; add their reservations ( `.39`/`.79`, `.40`/`.80`; add to `ocs_metrics_nodes`, drop from `OCS_FLEET_OUT`), then point Ray at `.10+N` and start the head on #0.
 
 ## Week of 2026-12-07
 
