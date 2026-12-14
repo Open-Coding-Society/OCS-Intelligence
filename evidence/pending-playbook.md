@@ -45,7 +45,10 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 - **Full playbook from #0:** #0's control-node key added to both by hand (laptop key, through #0), then `site.yml --limit ocs-intelligence-macmini-29,ocs-intelligence-macmini-30` from #0: `failed=0`, `unreachable=0` on both.
 - **Counted as in use:** `health.py` `FLEET` is now #0-#30, #0's `ocs_metrics_nodes` is `range(0, 31)` (`--tags monitoring` on #0: `failed=0`), and `ocs-fleet`/the static wallpaper no longer mark #29/#30 out of use by default.
 - **health.py on #0 afterwards:** 29 of 31 OK; #29 and #30 "unreachable on LAN (.79 / .39)", because they're still on DHCP leases, not reservations.
-- **Still to do:** add their reservations (`.39`/`.79`, `.40`/`.80`) with `reservations.py --apply` and renew their leases; then point Ray at `.10+N` and start the head on #0.
+- **Reservations (team-approved):** `reservations.py --apply` run from #0 (laptop not on the LAN). #0 needed `sshpass` (installed) and the Flint's host key (checked against the laptop's: same ED25519 fingerprint, then added to #0's `known_hosts`). The router password went into #0's `.env` only for this run and was removed afterwards. Preview: no clashes. Applied: `ocs_mm29_*` `.39`/`.79`, `ocs_mm30_*` `.40`/`.80`; backup `/root/dhcp.backup-2026-12-14-105127` on the router.
+- **Moving to the new addresses:** a backgrounded `networkctl renew` didn't run (nothing in the networkd log). `sudo networkctl reconfigure <iface>`, one link at a time over the other link, moved each one at once: #29 → `.79`/`.39`, #30 → `.80`/`.40`.
+- **Result:** `health.py` on #0: **31 of 31 OK**; Prometheus on #0: **32 of 32 targets up**.
+- **Still to do:** point Ray at `.10+N` and start the head on #0.
 
 ## Week of 2026-12-07
 
