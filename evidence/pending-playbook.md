@@ -32,7 +32,9 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
   - `health.py`: every network check passes on all 29. The only flag is "reboot pending (updates)" on 23 of them (kernel/library updates from unattended-upgrades).
 - **Monitoring:** #0's Prometheus now scrapes the wired addresses (`ocs_metrics_link: wired`, `--tags monitoring`): 28 of 29 up.
 - **#27 dropped off** at 09:56 (wired, Wi-Fi and NetBird at once) while the team was working on power cables for #29/#30. Nothing was being run on it at the time. Power suspected; to check.
-- **Still to do:** set up #29/#30 (reservations `.39`/`.79`, `.40`/`.80`; add to `ocs_metrics_nodes`, drop from `OCS_FLEET_OUT`), point Ray at `.10+N` and start the head on #0, and reboot for the pending updates.
+- **#27 came back** (team): wired main link at 1 Gb/s with the new metrics; its power cycle also cleared its pending updates. #20 also showed a fresh boot without being rebooted by us (likely the same cable work).
+- **Pending-update reboots** (team-approved): 22 Mac minis (#1-#9, #11-#15, #17-#19, #22-#24, #26, #28) with the Ansible `reboot` module. Started five at a time; the team asked for all at once partway, so the last two went together. All came back. `health.py` afterwards: **29 of 29 OK**, all 29 wired links at 1000 Mb/s full duplex.
+- **Still to do:** set up #29/#30 (reservations `.39`/`.79`, `.40`/`.80`; add to `ocs_metrics_nodes`, drop from `OCS_FLEET_OUT`), then point Ray at `.10+N` and start the head on #0.
 
 ## Week of 2026-12-07
 
