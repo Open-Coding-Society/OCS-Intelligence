@@ -121,6 +121,16 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
   - **Finding:** `applesmc temp20` reads 98 °C on every Mac mini, so the dashboard and Vitals use `coretemp` package temperature only (hottest CPU then 53 °C).
   - A repeat run of `desktop,monitoring,control,ssh_keys` gave `changed=0`.
 - **Head moves are written down** (team: an iMac may become the head): [set up the Mac minis](../docs/operations/set-up-mac-minis.md#move-the-head-to-another-machine-for-example-an-imac).
+- **2026-12-14: lock fixed after it locked every ~10-30 s during use** (team report):
+  - **Cause:** Mutter's idle counter (`org.gnome.Mutter.IdleMonitor`), which `ocs-idle-lock` read, didn't register real input on #0. Two seconds apart it read 650 s and then 6,410 s, minutes after someone unlocked by typing. So every 30 s check saw "idle over 10 min" and locked again.
+  - **Fix:** one root service, `ocs-screen-lock` (python3-evdev), replaces the idle-lock user timer, the autostart lock and `ocs-lockscreen-keepalive`, and the playbook removes those.
+    - It reads the keyboard and mouse devices directly (Chicony HP Business Slim Keyboard, PixArt USB Optical Mouse; rescanned every 30 s) and locks after 600 s with no event.
+    - It locks once after an automatic login, only for a session under 2 min old, so a restart doesn't lock anyone.
+    - It keeps the lock screen lit with 1 px virtual-mouse nudges, which it doesn't count as input.
+  - The idle timer was stopped first, live, so #0 could be used straight away.
+  - **Also:** Just Perfection's pinned `version_tag` 74466 returned 404 on extensions.gnome.org, which failed the `desktop` tag at the download step (also the one-off failure on 2026-12-08). The three extension zips #0 runs are now kept in `files/desktop/extensions/` (GPL, unchanged) and installed from the repo.
+  - **Space Bar dropped:** its repository declares no licence, so it can't be redistributed, and GNOME 50 shows workspaces itself.
+  - Deployed with `failed=0`. A real idle-lock cycle wasn't watched: nobody touched #0 during a 30 s input count.
 - **To do later** (team, 2026-12-08):
   - **Switch day (GS348):**
     - set `ocs_metrics_link: wired` in #0's host_vars and rerun `--tags monitoring`;

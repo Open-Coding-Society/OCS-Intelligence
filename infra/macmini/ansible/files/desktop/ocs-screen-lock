@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""ocs-screen-lock: the mastermac's (#0) screen lock, as one root service.
+
+- Locks ocs's session on the monitor after IDLE_LOCK seconds with no real keyboard or mouse
+  input. Idleness is read from the input devices themselves: GNOME's own idle counter
+  (Mutter's IdleMonitor) didn't see real input on #0 and made the old timer lock every 30 s
+  while people were typing (2026-12-14).
+- Locks once, a few seconds after an automatic login (GDM autologin after a reboot).
+- While locked, nudges a virtual mouse 1 px every NUDGE_EVERY s so the lock screen (live
+  cluster map, clock) stays lit: GNOME would turn the room monitor off. Its own nudges don't
+  count as input.
+Unlocking needs ocs's password. Root (reads /dev/input, writes /dev/uinput); python3-evdev.
+Managed by Ansible (infra/macmini/ansible/tasks/desktop_look.yml).
+"""
+import os
+import selectors
+import subprocess
+import sys
+import time
+
+import evdev
+from evdev import UInput, ecodes as e
+
+USER = os.environ.get("OCS_LOCK_USER", "ocs")
+IDLE_LOCK = int(os.environ.get("OCS_IDLE_LOCK_SECONDS", "600"))
+NUDGE_EVERY = 20         # under gnome-settings-daemon's 30 s blank while locked
+LOGIN_LOCK_AFTER = 8     # let the shell, cockpit and wallpaper come up first
+RESCAN = 30              # pick up keyboards and mice plugged in later
+NAME = "ocs-screen-lock"
+
+
+def log(msg: str) -> None:
+    print(msg, flush=True)
+
+
+def session() -> tuple[str, str, str, float] | None:
+    """(id, Service, LockedHint, age in s) of USER's session on seat0, or None."""
+    out = subprocess.run(["loginctl", "list-sessions", "--no-legend"], capture_output=True, text=True).stdout
+    for line in out.splitlines():
+        f = line.split()
+        if len(f) >= 4 and f[2] == USER and f[3] == "seat0":
+            p = subprocess.run(["loginctl", "show-session", f[0], "-p", "Service", "-p", "LockedHint",
+                                "-p", "TimestampMonotonic"], capture_output=True, text=True).stdout
+            kv = dict(x.split("=", 1) for x in p.split() if "=" in x)
+            started = int(kv.get("TimestampMonotonic", "0") or 0) / 1e6     # CLOCK_MONOTONIC, like time.monotonic()
+            return f[0], kv.get("Service", ""), kv.get("LockedHint", ""), time.monotonic() - started
+    return None
+
+
+def is_human_input(dev: evdev.InputDevice) -> bool:
+    """Keyboards, mice, touchpads: not our own virtual mouse, not power buttons or sensors."""
+    if dev.name == NAME:
+        return False
+    caps = dev.capabilities()
+    keys = set(caps.get(e.EV_KEY, []))
+    return e.EV_REL in caps or e.KEY_A in keys or e.BTN_LEFT in keys or e.BTN_TOUCH in keys
+
+
+def main() -> int:
+    sel = selectors.DefaultSelector()
+    watched: dict[str, evdev.InputDevice] = {}
+    last_input = time.monotonic()
+    last_scan = 0.0
+    last_nudge = 0.0
+    last_lock = 0.0
+    login_locked: set[str] = set()     # sessions already locked after their autologin
+
+    cap = {e.EV_REL: [e.REL_X, e.REL_Y], e.EV_KEY: [e.BTN_LEFT]}
+    with UInput(cap, name=NAME) as ui:
+        while True:
+            now = time.monotonic()
+            if now - last_scan >= RESCAN:
+                for path in evdev.list_devices():
+                    if path in watched:
+                        continue
+                    try:
+                        dev = evdev.InputDevice(path)
+                    except OSError:
+                        continue
+                    if is_human_input(dev):
+                        watched[path] = dev
+                        sel.register(dev, selectors.EVENT_READ)
+                        log(f"watching {path} ({dev.name})")
+                    else:
+                        dev.close()
+                last_scan = now
+
+            for key, _ in sel.select(timeout=2):
+                dev = key.fileobj
+                try:
+                    for ev in dev.read():
+                        if ev.type in (e.EV_KEY, e.EV_REL, e.EV_ABS):
+                            last_input = time.monotonic()
+                except OSError:                     # unplugged
+                    sel.unregister(dev)
+                    watched.pop(dev.path, None)
+                    log(f"lost {dev.path}")
+
+            s = session()
+            if not s:
+                continue
+            sid, service, locked, age = s
+            now = time.monotonic()
+
+            if locked == "yes":
+                if now - last_nudge >= NUDGE_EVERY:
+                    for dx in (1, -1):
+                        ui.write(e.EV_REL, e.REL_X, dx)
+                        ui.syn()
+                        time.sleep(0.05)
+                    last_nudge = now
+                continue
+
+            # Lock once after an automatic login, but only a fresh one (under 2 min old), so
+            # restarting this service doesn't lock someone who unlocked hours ago.
+            if service == "gdm-autologin" and sid not in login_locked and age < 120:
+                if age >= LOGIN_LOCK_AFTER:
+                    login_locked.add(sid)
+                    log(f"session {sid}: automatic login, locking")
+                    subprocess.run(["loginctl", "lock-session", sid])
+                    last_lock = now
+                continue
+
+            if now - last_input >= IDLE_LOCK and now - last_lock >= 60:
+                log(f"session {sid}: no input for {int(now - last_input)} s, locking")
+                subprocess.run(["loginctl", "lock-session", sid])
+                last_lock = now
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -34,12 +34,12 @@ The caption counts nodes that are up and in Ray, and gives the time of the last 
 
 Closing the window leaves the session running. Reopen it with **Super+Shift+Enter** or the dock.
 
-**Top bar:** Vitals shows CPU, memory, the hottest temperature and network. Click it for every sensor. Space Bar shows the workspaces.
+**Top bar:** Vitals shows CPU, memory, the hottest temperature and network. Click it for every sensor. GNOME's own dots in the top bar show the workspaces.
 
 **Screen lock** (team decision, 2026-12-08):
-- After 10 minutes with no keyboard or mouse input, the screen locks (`ocs-idle-lock`, a user timer every 30 s).
-- The lock screen shows the live map, unblurred, with the clock.
-- GNOME would turn the monitor off when it locks, so `ocs-lockscreen-keepalive` (a root service) nudges a virtual mouse 1 px every 20 s while the session is locked. This keeps the lock screen lit; it does nothing while unlocked. Tested 2026-12-08: the monitor stayed on for 70 s locked.
+- One root service, `ocs-screen-lock`, does all of the locking (`journalctl -u ocs-screen-lock` shows what it watches and when it locks).
+- After 10 minutes with no keyboard or mouse input, the screen locks. The service reads the keyboard and mouse itself. GNOME's own idle counter missed real input on #0, and the first version, which trusted it, locked every 30 s while people typed (fixed 2026-12-14).
+- The lock screen shows the live map, unblurred, with the clock. GNOME would turn the monitor off when locked, so the service nudges a virtual mouse 1 px every 20 s while locked. Its nudges don't count as input.
 - GNOME's own idle lock isn't used because its timer also blanks the screen.
 - GDM signs `ocs` in automatically, so after a reboot or power cut the map, cockpit and timers come back with nobody there. The session locks itself about 8 s after an automatic login.
 - To unlock, type `ocs`'s password. From a laptop: `loginctl unlock-session <id>` over SSH.
@@ -65,7 +65,7 @@ Closing the window leaves the session running. Reopen it with **Super+Shift+Ente
 | `ocs-fleet` | Live fleet table. `--once` prints it once; `--json` prints one probe as JSON |
 | `ocs-cockpit` (or `cockpit`) | Attach to the cockpit session (creates it if needed) |
 | `ocs-wallpaper --force` | Probe and redraw the wallpaper now |
-| `ocs-idle-lock` | Lock if idle 10 min (the timer runs it); `OCS_IDLE_LOCK_SECONDS` changes the limit |
+| `systemctl status ocs-screen-lock` | The screen lock service. Its idle limit is `OCS_IDLE_LOCK_SECONDS` in its unit (600) |
 | `cd ~/OCS-Intelligence/infra/macmini/ansible && uv run --group ansible ansible macminis -m ansible.builtin.command -a "uptime -p"` | Run a command on every Mac mini (#0 is a control node) |
 | `fastfetch` | This machine at a glance (shown when a Ghostty window opens) |
 | `ll`, `la`, `tree` | `eza` listings with git status |
@@ -82,7 +82,7 @@ The **Ray Dashboard** in the dock opens `http://127.0.0.1:8265`. It answers only
 |---|---|---|
 | Palette | [Catppuccin](https://github.com/catppuccin/catppuccin) Mocha, peach (OCS orange) as the accent | everywhere |
 | GNOME | Yaru dark, orange accent, Inter / JetBrains Mono, Bibata cursor, 4 fixed workspaces | `look.dconf` |
-| Shell extensions | Blur my Shell (static blur, panel and dock only), Just Perfection, Vitals, Space Bar; desktop icons off | versions pinned in [#0's host_vars](../../infra/macmini/ansible/host_vars/ocs-intelligence-macmini-0.yml) |
+| Shell extensions | Blur my Shell (static blur, panel and dock only), Just Perfection, Vitals; desktop icons off | zips kept in [`files/desktop/extensions/`](../../infra/macmini/ansible/files/desktop/extensions/README.md), listed in [#0's host_vars](../../infra/macmini/ansible/host_vars/ocs-intelligence-macmini-0.yml) |
 | Terminal | [Ghostty](https://github.com/ghostty-org/ghostty) (default terminal) | `ghostty.conf` |
 | Prompt | [starship](https://github.com/starship/starship) | `starship.toml` |
 | System info | [fastfetch](https://github.com/fastfetch-cli/fastfetch), OCS logo, no serial | `fastfetch.jsonc`, `fastfetch-logo.txt` |
@@ -108,7 +108,7 @@ uv run --group ansible ansible-playbook site.yml --limit ocs-intelligence-macmin
 
 - `systemctl --user list-timers ocs-wallpaper.timer` shows it ran within the last minute.
 - `grep -o 'cluster head · [^<]*' ~/.local/share/ocs/cluster-wallpaper.svg` shows the current count.
-- `gnome-extensions list --enabled` includes `blur-my-shell@aunetx`, `just-perfection-desktop@just-perfection`, `Vitals@CoreCoding.com` and `space-bar@luchrioh` (after a login).
+- `gnome-extensions list --enabled` includes `blur-my-shell@aunetx`, `just-perfection-desktop@just-perfection`, and `Vitals@CoreCoding.com` (after a login).
 
 ## If something goes wrong
 

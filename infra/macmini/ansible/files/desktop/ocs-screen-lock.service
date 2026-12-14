@@ -1,0 +1,15 @@
+# #0's screen lock (ocs-screen-lock): lock after 10 min without keyboard/mouse input, lock
+# after an automatic login, keep the lock screen lit. Managed by Ansible (tasks/desktop_look.yml).
+[Unit]
+Description=OCS screen lock: idle lock from real input, lock after autologin, lit lock screen
+After=systemd-logind.service
+
+[Service]
+ExecStart=/usr/local/sbin/ocs-screen-lock
+Environment=OCS_IDLE_LOCK_SECONDS=600
+Restart=always
+RestartSec=5
+Nice=10
+
+[Install]
+WantedBy=graphical.target

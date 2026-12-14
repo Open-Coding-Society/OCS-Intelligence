@@ -40,7 +40,7 @@ primary-color='#11111b'
 
 [org/gnome/shell]
 favorite-apps=['com.mitchellh.ghostty.desktop', 'ocs-cockpit.desktop', 'ocs-ray-dashboard.desktop', 'ocs-grafana.desktop', 'firefox_firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Settings.desktop']
-enabled-extensions=['blur-my-shell@aunetx', 'just-perfection-desktop@just-perfection', 'Vitals@CoreCoding.com', 'space-bar@luchrioh']
+enabled-extensions=['blur-my-shell@aunetx', 'just-perfection-desktop@just-perfection', 'Vitals@CoreCoding.com']
 disabled-extensions=['ding@rastersoft.com']
 
 # Super+1..4 go to workspace 1..4, Super+Shift+1..4 move the window there (the dock's

@@ -19,16 +19,20 @@
   register: gnome_shell_version
   changed_when: false
 
-- name: Extension download folder
+- name: Extension zip folder
   ansible.builtin.file: {path: /var/cache/ocs-extensions, state: directory, mode: "0755"}
 
-- name: Download the pinned extensions
-  ansible.builtin.get_url:
-    url: "https://extensions.gnome.org/download-extension/{{ item.uuid }}.shell-extension.zip?version_tag={{ item.tag }}"
+- name: The pinned extension zips, from the repo (extensions.gnome.org drops old versions)
+  ansible.builtin.copy:
+    src: "desktop/extensions/{{ item.uuid }}-{{ item.tag }}.zip"
     dest: "/var/cache/ocs-extensions/{{ item.uuid }}-{{ item.tag }}.zip"
     mode: "0644"
   loop: "{{ ocs_desktop_extensions }}"
   loop_control: {label: "{{ item.uuid }}"}
+
+- name: Extensions no longer used are removed (Space Bar, 2026-12-14)
+  ansible.builtin.file: {path: "/usr/share/gnome-shell/extensions/{{ item }}", state: absent}
+  loop: [space-bar@luchrioh]
 
 - name: Which version each installed extension is
   ansible.builtin.slurp: {src: "/usr/share/gnome-shell/extensions/{{ item.uuid }}/.ocs-version-tag"}
@@ -65,9 +69,9 @@
     dest: /usr/share/backgrounds/ocs/ocs-cluster-wallpaper.svg
     mode: "0644"
 
-- name: Cluster commands (ocs-fleet, ocs-cockpit, ocs-wallpaper, ocs-idle-lock)
+- name: Cluster commands (ocs-fleet, ocs-cockpit, ocs-wallpaper)
   ansible.builtin.copy: {src: "desktop/{{ item }}", dest: "/usr/local/bin/{{ item }}", mode: "0755"}
-  loop: [ocs-fleet, ocs-cockpit, ocs-wallpaper, ocs-idle-lock]
+  loop: [ocs-fleet, ocs-cockpit, ocs-wallpaper]
 
 - name: App launchers (OCS Cockpit, Ray Dashboard, Grafana)
   ansible.builtin.copy: {src: "desktop/{{ item }}", dest: "/usr/local/share/applications/{{ item }}", mode: "0644"}
@@ -138,10 +142,10 @@
     force: false
     mode: "0644"
 
-- name: User services and timers (live wallpaper every minute, idle lock every 30 s)
+- name: User service and timer (live wallpaper every minute)
   become_user: "{{ ocs_desktop_user }}"
   ansible.builtin.copy: {src: "desktop/{{ item }}", dest: "~/.config/systemd/user/{{ item }}", mode: "0644"}
-  loop: [ocs-wallpaper.service, ocs-wallpaper.timer, ocs-idle-lock.service, ocs-idle-lock.timer]
+  loop: [ocs-wallpaper.service, ocs-wallpaper.timer]
   register: user_units
 
 - name: Timers enabled (they start with ocs's user session)
@@ -150,7 +154,7 @@
     src: "../{{ item }}.timer"
     dest: "~/.config/systemd/user/timers.target.wants/{{ item }}.timer"
     state: link
-  loop: [ocs-wallpaper, ocs-idle-lock]
+  loop: [ocs-wallpaper]
 
 - name: Timers running now, if ocs is logged in
   become_user: "{{ ocs_desktop_user }}"
@@ -158,7 +162,7 @@
     export XDG_RUNTIME_DIR=/run/user/$(id -u)
     [ -S "$XDG_RUNTIME_DIR/bus" ] || exit 0
     systemctl --user daemon-reload
-    for t in ocs-wallpaper ocs-idle-lock; do
+    for t in ocs-wallpaper; do
       systemctl --user is-active --quiet $t.timer && [ "{{ user_units.changed }}" = False ] && continue
       systemctl --user restart $t.timer && echo "started $t"
     done
@@ -166,23 +170,53 @@
   changed_when: "'started' in user_timers.stdout"
 
 # --- Screen lock: GDM signs ocs in by itself (so the map, cockpit and timers survive a
-# reboot or power cut with nobody there) and the session locks right away; after 10 min idle
-# it locks again. Locked, GNOME would turn the monitor off; ocs-lockscreen-keepalive keeps
-# the lock screen (live map, clock) lit.
-- name: Lock right after an automatic login
-  become_user: "{{ ocs_desktop_user }}"
-  ansible.builtin.copy: {src: desktop/ocs-lock-at-login.desktop, dest: ~/.config/autostart/ocs-lock-at-login.desktop, mode: "0644"}
+# reboot or power cut with nobody there), and ocs-screen-lock (one root service) locks right
+# after that, locks after 10 min without keyboard/mouse input, and keeps the lock screen (live
+# map, clock) lit, since GNOME would turn the monitor off. It reads the input devices itself:
+# GNOME's idle counter missed real input on #0, and the 2026-12-08 timer that trusted it locked
+# every 30 s while people typed (fixed 2026-12-14).
+- name: Old lock pieces stopped (2026-12-08 version, replaced by ocs-screen-lock)
+  ansible.builtin.systemd_service: {name: ocs-lockscreen-keepalive, enabled: false, state: stopped}
+  failed_when: false
 
-- name: Lock screen stays lit while locked (GNOME would turn the monitor off; team, 2026-12-08)
-  ansible.builtin.copy: {src: desktop/ocs-lockscreen-keepalive, dest: /usr/local/sbin/ocs-lockscreen-keepalive, mode: "0755"}
-  notify: Restart lock screen keepalive
+- name: Old lock pieces gone (system)
+  ansible.builtin.file: {path: "{{ item }}", state: absent}
+  loop:
+    - /usr/local/bin/ocs-idle-lock
+    - /usr/local/sbin/ocs-lockscreen-keepalive
+    - /etc/systemd/system/ocs-lockscreen-keepalive.service
+  register: old_lock_system
+
+- name: Old lock pieces gone (ocs's user timer and autostart)
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.file: {path: "{{ item }}", state: absent}
+  loop:
+    - ~/.config/systemd/user/timers.target.wants/ocs-idle-lock.timer
+    - ~/.config/systemd/user/ocs-idle-lock.timer
+    - ~/.config/systemd/user/ocs-idle-lock.service
+    - ~/.config/autostart/ocs-lock-at-login.desktop
+  register: old_lock_user
+
+- name: Old idle-lock timer stopped in a running session
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.shell: |
+    export XDG_RUNTIME_DIR=/run/user/$(id -u)
+    [ -S "$XDG_RUNTIME_DIR/bus" ] || exit 0
+    systemctl --user stop ocs-idle-lock.timer ocs-idle-lock.service 2>/dev/null
+    systemctl --user daemon-reload
+  when: old_lock_user.changed
+  changed_when: true
+
+- name: Screen lock service
+  ansible.builtin.copy: {src: desktop/ocs-screen-lock, dest: /usr/local/sbin/ocs-screen-lock, mode: "0755"}
+  notify: Restart screen lock
 
 - name: Its unit
-  ansible.builtin.copy: {src: desktop/ocs-lockscreen-keepalive.service, dest: /etc/systemd/system/ocs-lockscreen-keepalive.service, mode: "0644"}
-  notify: Restart lock screen keepalive
+  ansible.builtin.copy: {src: desktop/ocs-screen-lock.service, dest: /etc/systemd/system/ocs-screen-lock.service, mode: "0644"}
+  notify: Restart screen lock
 
 - name: It runs
-  ansible.builtin.systemd_service: {name: ocs-lockscreen-keepalive, enabled: true, state: started, daemon_reload: true}
+  ansible.builtin.systemd_service: {name: ocs-screen-lock, enabled: true, state: started, daemon_reload: true}
 
 - name: GDM signs ocs in automatically (team decision 2026-12-08, with the lock above)
   ansible.builtin.lineinfile:
