@@ -6,7 +6,6 @@ ocs_control_node: true
 
 # Monitoring for the fleet: Prometheus + Grafana on localhost (tasks/monitoring.yml, tag monitoring).
 ocs_monitoring_server: true
-ocs_lan_prefix: 192.168.8
 ocs_metrics_link: wired              # every node on the GS348 since 2026-12-14 (decision 0016)
 ocs_metrics_nodes: "{{ range(0, 31) | list }}"   # #0-#30
 ocs_prometheus_retention: 90d

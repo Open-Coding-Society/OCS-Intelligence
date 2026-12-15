@@ -5,6 +5,7 @@
 #   uv run --group ansible ansible-playbook site.yml --limit ocs-intelligence-macmini-7  # one
 #   ./inventory.py --table                                           # which ones it finds
 #   ... --tags ray_check                                             # just the Ray smoke test
+#   ... --tags ray                                                   # the Ray cluster (head on #0, workers)
 # Guide: docs/operations/set-up-mac-minis.md
 - name: Mac mini baseline
   hosts: macminis
@@ -55,6 +56,9 @@
       tags: netbird
     - ansible.builtin.import_tasks: tasks/ray_check.yml
       tags: ray_check
+    # After ray_check (which still uses a local test cluster on a new node): join the cluster.
+    - ansible.builtin.import_tasks: tasks/ray_cluster.yml
+      tags: ray
   handlers:
     - name: Reload sysctl
       ansible.builtin.command: sysctl --system

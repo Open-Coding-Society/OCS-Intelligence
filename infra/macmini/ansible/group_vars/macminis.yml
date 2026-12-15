@@ -28,6 +28,18 @@ ocs_python_version: "3.12"
 ocs_root: /opt/ocs
 ocs_venv: /opt/ocs/venv
 
+# The LAN (Flint router, reservations: wired .10+N, Wi-Fi .50+N; ansible/reservations.py).
+ocs_lan_prefix: 192.168.8
+
+# Ray cluster (tasks/ray_cluster.yml, tag ray): the head on #0, a worker on every other
+# Mac mini, each on its wired address through the GS348 switch (decision 0016). A node
+# whose cable is out drops out of Ray instead of carrying cluster traffic over Wi-Fi.
+ocs_ray_head_host: ocs-intelligence-macmini-0
+ocs_ray_head_ip: "{{ ocs_lan_prefix }}.10"
+ocs_ray_port: 6379
+# The head schedules no tasks: #0 also runs the desktop, Prometheus and Grafana.
+ocs_ray_head_num_cpus: 0
+
 ocs_apt_packages:
   # Wi-Fi (BCM4360 needs the out-of-tree wl driver) and kernel builds
   - dkms

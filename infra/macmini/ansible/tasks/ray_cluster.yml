@@ -1,0 +1,64 @@
+# The Ray cluster: `ray-head` on #0, `ray-worker` on every other Mac mini (tag ray).
+# Both are systemd units running `ray start --block` as ocs, so they start at boot and
+# come back by themselves; a worker keeps retrying until the head answers.
+# Ray 2.60 has token auth on: every node and every driver needs the head's token in
+# ~ocs/.ray/auth_token. It's copied here as a file, never put on a command line.
+- name: This node's role and wired address
+  ansible.builtin.set_fact:
+    ocs_ray_is_head: "{{ inventory_hostname == ocs_ray_head_host }}"
+    ocs_ray_node_ip: "{{ ocs_lan_prefix }}.{{ 10 + (inventory_hostname | regex_replace('^ocs-intelligence-macmini-', '') | int) }}"
+
+- name: ~ocs/.ray
+  ansible.builtin.file: {path: /home/ocs/.ray, state: directory, owner: ocs, group: ocs, mode: "0700"}
+
+- name: The head has a token (made once, kept; Prometheus on #0 uses a copy)
+  ansible.builtin.command:
+    argv: ["{{ ocs_venv }}/bin/ray", get-auth-token, --generate]
+    creates: /home/ocs/.ray/auth_token
+  become_user: ocs
+  no_log: true
+  delegate_to: "{{ ocs_ray_head_host }}"
+  run_once: true
+  vars:
+    # group_vars' HostKeyAlias={{ inventory_hostname }} would name this host, not the head.
+    ansible_ssh_common_args: -o HostKeyAlias={{ ocs_ray_head_host }} -o UserKnownHostsFile=~/.ssh/known_hosts_ocs_macminis
+
+- name: Read the head's token
+  ansible.builtin.slurp: {src: /home/ocs/.ray/auth_token}
+  register: ocs_ray_token
+  no_log: true
+  delegate_to: "{{ ocs_ray_head_host }}"
+  run_once: true
+  vars:
+    # group_vars' HostKeyAlias={{ inventory_hostname }} would name this host, not the head.
+    ansible_ssh_common_args: -o HostKeyAlias={{ ocs_ray_head_host }} -o UserKnownHostsFile=~/.ssh/known_hosts_ocs_macminis
+
+- name: Every node has the head's token (ray_check's local test clusters made their own)
+  ansible.builtin.copy:
+    content: "{{ ocs_ray_token.content | b64decode }}"
+    dest: /home/ocs/.ray/auth_token
+    owner: ocs
+    group: ocs
+    mode: "0600"
+  no_log: true
+  register: ocs_ray_token_file
+
+- name: Shells and drivers on every node use the token too (Ray 2.60's CLI, e.g. `ray status`, only sends it with RAY_AUTH_MODE=token)
+  ansible.builtin.lineinfile:
+    path: /etc/environment
+    regexp: '^RAY_AUTH_MODE='
+    line: RAY_AUTH_MODE=token
+
+- name: Ray unit
+  ansible.builtin.template:
+    src: ray.service.j2
+    dest: "/etc/systemd/system/{{ 'ray-head' if ocs_ray_is_head else 'ray-worker' }}.service"
+    mode: "0644"
+  register: ocs_ray_unit
+
+- name: Ray runs (restarted when its unit or the token changed)
+  ansible.builtin.systemd_service:
+    name: "{{ 'ray-head' if ocs_ray_is_head else 'ray-worker' }}"
+    enabled: true
+    state: "{{ 'restarted' if (ocs_ray_unit.changed or ocs_ray_token_file.changed) else 'started' }}"
+    daemon_reload: "{{ ocs_ray_unit.changed }}"

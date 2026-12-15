@@ -1,0 +1,42 @@
+# Managed by Ansible (infra/macmini/ansible/tasks/ray_cluster.yml).
+{% if ocs_ray_is_head %}
+[Unit]
+Description=Ray head (OCS Mac mini cluster)
+{% else %}
+[Unit]
+Description=Ray worker (OCS Mac mini cluster, joins {{ ocs_ray_head_ip }}:{{ ocs_ray_port }})
+{% endif %}
+Wants=network-online.target
+After=network-online.target
+# Never give up: a worker retries until the head answers.
+StartLimitIntervalSec=0
+
+[Service]
+User=ocs
+Group=ocs
+WorkingDirectory=/home/ocs
+# No PrivateTmp: Prometheus and Grafana on #0 read the head's files in /tmp/ray.
+Environment=RAY_USAGE_STATS_ENABLED=0
+# Token auth on, explicitly: without a token the node fails instead of running open.
+Environment=RAY_AUTH_MODE=token
+{% if ocs_ray_is_head and (ocs_monitoring_server | default(false) | bool) %}
+# Ray's dashboard embeds Grafana's panels (tasks/monitoring.yml).
+Environment=RAY_PROMETHEUS_HOST=http://127.0.0.1:9090
+Environment=RAY_GRAFANA_HOST=http://127.0.0.1:3000
+Environment=RAY_GRAFANA_IFRAME_HOST=http://127.0.0.1:3000
+{% endif %}
+{% if ocs_ray_is_head %}
+ExecStart={{ ocs_venv }}/bin/ray start --head --block --disable-usage-stats \
+  --node-ip-address={{ ocs_ray_node_ip }} --port={{ ocs_ray_port }} \
+  --dashboard-host=127.0.0.1 --num-cpus={{ ocs_ray_head_num_cpus }}
+{% else %}
+ExecStart={{ ocs_venv }}/bin/ray start --block --disable-usage-stats \
+  --address={{ ocs_ray_head_ip }}:{{ ocs_ray_port }} --node-ip-address={{ ocs_ray_node_ip }}
+{% endif %}
+Restart=always
+RestartSec={{ 10 if ocs_ray_is_head else 15 }}
+TimeoutStopSec=60
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

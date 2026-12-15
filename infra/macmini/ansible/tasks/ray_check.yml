@@ -1,17 +1,37 @@
-- name: Ray runs a task on this node (local, throwaway cluster)
+# Smoke test: Ray runs a task on this node. Before the node is in the cluster, on a
+# local throwaway cluster; once ray-head/ray-worker runs, on the real cluster, pinned
+# to this node (a bare ray.init() would attach to the running cluster and fail).
+- name: Is this node in the Ray cluster
+  ansible.builtin.command: systemctl is-active ray-head.service ray-worker.service
+  register: ocs_ray_units
+  changed_when: false
+  failed_when: false
+
+- name: Ray runs a task on this node
   ansible.builtin.command:
     argv:
       - "{{ ocs_venv }}/bin/python"
       - -c
       - |
         import os, ray, sys
-        ray.init(num_cpus=2, include_dashboard=False, log_to_driver=False)
+        if os.environ["OCS_RAY_IN_CLUSTER"] == "yes":
+            from ray.util.scheduling_strategies import NodeAffinitySchedulingStrategy
+            ray.init(address="auto", log_to_driver=False)
+            here = NodeAffinitySchedulingStrategy(ray.get_runtime_context().get_node_id(), soft=False)
+            opts, where = {"num_cpus": 0, "scheduling_strategy": here}, "cluster"
+        else:
+            ray.init(num_cpus=2, include_dashboard=False, log_to_driver=False)
+            opts, where = {}, "local"
         @ray.remote
         def f(x): return x * x
-        print("ray", ray.__version__, "python", sys.version.split()[0], "result", sum(ray.get([f.remote(i) for i in range(10)])))
+        print("ray", ray.__version__, "python", sys.version.split()[0], where,
+              "result", sum(ray.get([f.options(**opts).remote(i) for i in range(10)])))
         ray.shutdown()
   become_user: ocs
-  environment: {RAY_USAGE_STATS_ENABLED: "0"}
+  environment:
+    RAY_USAGE_STATS_ENABLED: "0"
+    RAY_AUTH_MODE: token
+    OCS_RAY_IN_CLUSTER: "{{ 'yes' if 'active' in ocs_ray_units.stdout_lines else 'no' }}"
   register: ray_out
   changed_when: false
 
