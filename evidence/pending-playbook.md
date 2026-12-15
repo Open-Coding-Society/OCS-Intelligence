@@ -74,6 +74,13 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 
 ### Inference and models
 
+#### 2026-12-15: first LLM benchmark on the Mac mini cluster (Qwen3.5-4B), running overnight
+- **Asked (team):** "do one small model on its own ... to see if this system even is good" before any big ones; then "benchmark overnight".
+- **Model:** Qwen3.5-4B Q4_K_M (unsloth GGUF, 2.74 GB, sha256 checked against Hugging Face), downloaded once to silver (`/srv/ocs-models`, ~4 MB/s on the school uplink) and served to the nodes from silver over the switch (`ocs-model-http`, temporary, `:8091`). The 27B / 35B-A3B / Flash-Next downloads were started and then stopped on the team's request; only the 4B was kept.
+- **llama.cpp b13335** prebuilt CPU release on #1-#30 (tag `llama`, pinned by sha256; it loads the Haswell CPU backend and includes `ggml-rpc-server`).
+- **Overnight job** on #0 (`~ocs/bench-2026-12-15/`, `run.log`; started 10:45, detached): copy the model to #1-#30; `llama-bench` (2 vs 4 threads) and `llama-batched-bench` (1/2/4/8 parallel) on #1; `llama-server` on all 30 (2 threads, 4 slots, API key, wired address only); load tests from #0 at 1, 4 and 8 clients per node, then a 20-minute soak with temperatures and clock speeds logged every minute. Results to be read and written up 2026-12-16.
+- **Research report** (four tracks plus today's measurements): kept outside the public repo at `~/CSH/research/reports/Ray on old Mac minis.md`; its "apply now" settings are not applied yet (to check against Ray 2.60's code first).
+
 #### 2026-12-10: Inkling 2 Mini Worker A cutover
 
 - Replaced Qwen on Rig 1 Worker A with Unsloth Inkling 2 Mini UD-IQ4_XS; its SHA-256 matched `374970bf6f151fc50da49419751c3e77b82e373a3b9445ded617bd386cd12163`. The deleted Qwen file was recovered from the running process, verified against its original SHA-256, and retained for rollback.
