@@ -1,0 +1,33 @@
+# llama.cpp's prebuilt CPU release (tag llama): one tarball with every x86 CPU backend;
+# it loads libggml-cpu-haswell.so on these Mac minis. Also has llama-bench and
+# ggml-rpc-server. Pinned version and sha256 in group_vars (ocs_llama_cpp_*).
+- name: llama.cpp folder
+  ansible.builtin.file: {path: /opt/llama.cpp, state: directory, owner: root, group: root, mode: "0755"}
+
+- name: Download the release (checked against its sha256)
+  ansible.builtin.get_url:
+    url: "https://github.com/ggml-org/llama.cpp/releases/download/{{ ocs_llama_cpp_version }}/llama-{{ ocs_llama_cpp_version }}-bin-ubuntu-x64.tar.gz"
+    dest: "/opt/llama.cpp/llama-{{ ocs_llama_cpp_version }}-bin-ubuntu-x64.tar.gz"
+    checksum: "sha256:{{ ocs_llama_cpp_sha256 }}"
+    mode: "0644"
+
+- name: Unpack it
+  ansible.builtin.unarchive:
+    src: "/opt/llama.cpp/llama-{{ ocs_llama_cpp_version }}-bin-ubuntu-x64.tar.gz"
+    dest: /opt/llama.cpp
+    remote_src: true
+    creates: "/opt/llama.cpp/llama-{{ ocs_llama_cpp_version }}/llama-server"
+
+- name: /opt/llama.cpp/current points at it
+  ansible.builtin.file:
+    src: "/opt/llama.cpp/llama-{{ ocs_llama_cpp_version }}"
+    dest: /opt/llama.cpp/current
+    state: link
+
+- name: It runs here
+  ansible.builtin.command: /opt/llama.cpp/current/llama-server --version
+  register: ocs_llama_version
+  changed_when: false
+
+- name: llama.cpp version
+  ansible.builtin.debug: {msg: "{{ (ocs_llama_version.stdout_lines + ocs_llama_version.stderr_lines) | select('search', 'version') | list }}"}

@@ -59,6 +59,8 @@
     # After ray_check (which still uses a local test cluster on a new node): join the cluster.
     - ansible.builtin.import_tasks: tasks/ray_cluster.yml
       tags: ray
+    - ansible.builtin.import_tasks: tasks/llama_cpp.yml
+      tags: llama
   handlers:
     - name: Reload sysctl
       ansible.builtin.command: sysctl --system

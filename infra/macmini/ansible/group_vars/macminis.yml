@@ -40,6 +40,11 @@ ocs_ray_port: 6379
 # The head schedules no tasks: #0 also runs the desktop, Prometheus and Grafana.
 ocs_ray_head_num_cpus: 0
 
+# llama.cpp (tasks/llama_cpp.yml, tag llama): the prebuilt CPU release from
+# github.com/ggml-org/llama.cpp/releases, pinned with the sha256 GitHub publishes for it.
+ocs_llama_cpp_version: b13335
+ocs_llama_cpp_sha256: 68014731fa55d175a907b4ece891da0523ac4cc6e323e90bd3d442076c5d2a1c
+
 ocs_apt_packages:
   # Wi-Fi (BCM4360 needs the out-of-tree wl driver) and kernel builds
   - dkms
