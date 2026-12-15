@@ -40,7 +40,9 @@ The EC2 loopback ports for LiteLLM and PostgreSQL come from the [key service dep
 | Rig 2 | `127.0.0.1` | 8081 | `ocs-llama` (`qwen3.6:35b-a3b`, GPUs 1–8) | Rig 2 only |
 | Mac mini #0 (`mastermac`, cluster head) | `127.0.0.1` | 9090 | Prometheus: every Mac mini's node exporter, Ray's metrics once a head runs ([`tasks/monitoring.yml`](../../infra/macmini/ansible/tasks/monitoring.yml)). Since 2026-12-08 | #0 only; from a laptop `ssh -L 9090:127.0.0.1:9090 ocs@<#0>` |
 | Mac mini #0 | `127.0.0.1` | 3000 | Grafana 13: home dashboard *OCS Fleet*, *Node Exporter Full*, Ray's dashboards; anonymous Viewer, `admin` for edits. Since 2026-12-08 | #0 only; `ssh -L 3000:127.0.0.1:3000 ocs@<#0>` |
-| Mac mini #0 | `127.0.0.1` | 8265 | Ray dashboard, while a Ray head runs on #0 (token auth, `~/.ray/auth_token`) | #0 only |
+| Mac mini #0 | `127.0.0.1` | 8265 | Ray dashboard (`ray-head`, since 2026-12-15; token auth, `~/.ray/auth_token`) | #0 only |
+| Mac mini #0 | `192.168.8.10` (wired) | 6379 | Ray GCS (`ray-head`); the workers and drivers connect here, with the token | OCS LAN; token required |
+| Every Mac mini | wired `.10+N` | Ray's own ports (raylet, object manager, workers; Ray picks them) | Ray worker traffic between nodes | OCS LAN; token required |
 | Every Mac mini | `*` | 9100 | `prometheus-node-exporter` (baseline package) | **Anyone on the OCS LAN**, other class groups included (not firewalled) |
 | Rig 2 | `127.0.0.1` | 8080 | `inferssd-systemd` OpenAI-compatible API (`/v1`, GPU 0) | Rig 2 host and [NetBird SSH tunnels](../guides/netbird-access.md#use-the-rig-2-inferssd-api) |
 

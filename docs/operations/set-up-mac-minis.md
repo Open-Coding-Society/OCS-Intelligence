@@ -97,7 +97,8 @@ It's safe to rerun. The first run on a machine takes a while (a full upgrade, a 
 | `cache` | Only on the cache host (silver, `ocs_cache_server: true` in `host_vars`): `apt-cacher-ng` on `:3142`, plus the locked wheels and the pinned `uv` on `http://<host>:8090/`. The others use it when it answers, and the internet when it doesn't (apt through `Proxy-Auto-Detect`; https repos such as NetBird's always go direct). |
 | `python` | uv from Astral's installer (pinned version, `/usr/local/bin`), Python 3.12 managed by uv, and `/opt/ocs/venv` synced to [`cluster-requirements.txt`](../../infra/macmini/ansible/files/cluster-requirements.txt) |
 | `netbird` | NetBird from its apt repo, as a service, joined with the setup key |
-| `ray_check` | Starts a throwaway local Ray, runs 10 tasks, prints the versions |
+| `ray_check` | Runs 10 Ray tasks and prints the versions: on a throwaway local Ray before the node is in the cluster, and on the cluster (pinned to this node) once `ray-head`/`ray-worker` runs |
+| `ray` | Joins the [Ray cluster](#the-ray-cluster): copies the head's token to `~ocs/.ray/auth_token` (0600), sets `RAY_AUTH_MODE=token` in `/etc/environment`, and runs `ray-head` on #0 or `ray-worker` everywhere else |
 
 ### 4. Use it
 
@@ -129,6 +130,26 @@ To add a Python package for every node: edit `cluster-requirements.in`, re-lock 
 - **Getting in the first time:** a desktop install has no SSH server. On 2026-12-01 a one-time script did it (fetched with `wget` from silver's cache, then removed): it installed `openssh-server`, made sure user `ocs` exists and is a sudoer, and added the laptop's public key to `~ocs/.ssh/authorized_keys`. After a reflash, do the same by hand.
 - **Release:** it was installed as Ubuntu 24.04. [`mastermac-release-upgrade.sh`](../../infra/macmini/mastermac-release-upgrade.sh) upgrades it to 26.04 unattended, as a service that survives SSH drops and its own reboots, logging to `/var/log/ocs-release-upgrade.log`. On success it removes its own unit, script and state, leaving only the log; if it stops on an error it leaves everything for inspection. Afterwards, rerun the playbook on #0, and drop `ocs_apt_packages_skip: [awscli]` from its host_vars (24.04 has no `awscli` package).
 
+## The Ray cluster
+
+One Ray 2.60.0 cluster spans all 31 Mac minis ([`tasks/ray_cluster.yml`](../../infra/macmini/ansible/tasks/ray_cluster.yml), tag `ray`, since 2026-12-15):
+- **Head: #0**, systemd unit `ray-head` (`ray start --head --block`, GCS on `192.168.8.10:6379`, dashboard on `127.0.0.1:8265`). It has `--num-cpus=0`, so no tasks land on it: #0 also runs the desktop, Prometheus and Grafana.
+- **Workers: #1-#30**, systemd unit `ray-worker`, each pinned to its wired address (`--node-ip-address=192.168.8.<10+N>`). The unit restarts forever, so a worker that boots before the head, or loses it, rejoins by itself. A node whose cable is out drops out of Ray instead of carrying cluster traffic over Wi-Fi.
+- **Size:** 120 CPUs (4 per worker, hyperthreads counted), about 306 GiB memory and 131 GiB object store.
+- **Token auth:** every node has the head's token in `~ocs/.ray/auth_token` (mode 0600), and `RAY_AUTH_MODE=token` is set for services and shells. A client with a wrong token, or with auth disabled, is refused. The Ray dashboard asks for the same token.
+- **Settings** are in [`group_vars/macminis.yml`](../../infra/macmini/ansible/group_vars/macminis.yml) (`ocs_ray_*`). Change them there and rerun `--tags ray`; the units restart when they change.
+
+Use it from any Mac mini (as `ocs`):
+
+```bash
+ray status                                   # nodes, CPUs, memory
+python my_job.py                             # with ray.init(address="auto") in it
+```
+
+A laptop can be a driver only with the same Python minor version and Ray version (3.12, 2.60.0), the token in its own `~/.ray/auth_token`, `RAY_AUTH_MODE=token`, and a wired place on the OCS LAN.
+
+Restart: `sudo systemctl restart ray-head` on #0 (the workers rejoin within about a minute), or `ray-worker` on one node.
+
 ## Run a command on every Mac mini
 
 Ansible does fan-out, from a laptop or from #0 (the control node). For example:
@@ -148,7 +169,8 @@ Everything #0 runs as the head is in the playbook: [`desktop.yml`](../../infra/m
 3. Name it with `--tags hostname -e macmini_number=0`, then point `reservations.py --apply` at its MACs.
 4. Run the whole playbook on it from the laptop: `ansible-playbook site.yml --limit ocs-intelligence-macmini-0`. This gives the desktop, the look, the live wallpaper and the cockpit. It also sets up the screen lock with autologin, the control node and monitoring. The four extensions load at its first login.
 5. Put its new public key in `ocs_authorized_keys` (the `control` tag prints it) in place of the old one, and run `--tags ssh_keys` on the whole fleet.
-6. Not carried over: Prometheus's history (`/var/lib/prometheus`; copy it if wanted), and the Grafana `admin` password, which the next laptop run sets again.
+6. Run `--tags ray` on the whole fleet. If the new head has no Ray token yet, it makes one, and every worker gets a copy.
+7. Not carried over: Prometheus's history (`/var/lib/prometheus`; copy it if wanted), and the Grafana `admin` password, which the next laptop run sets again.
 
 ## Wi-Fi watchdog
 

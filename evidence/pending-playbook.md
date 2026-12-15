@@ -52,6 +52,26 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 
 ## Week of 2026-12-07
 
+#### 2026-12-15: Ray cluster on all 31 Mac minis (head #0, workers #1-#30)
+- **Asked (team):** with #29/#30 on the switch, "ray time": one Ray cluster over the wired switch.
+- **Built** ([`tasks/ray_cluster.yml`](../infra/macmini/ansible/tasks/ray_cluster.yml), tag `ray`, [guide](../docs/operations/set-up-mac-minis.md#the-ray-cluster)). Decision 0013 listed "a Ray head node and worker units" as follow-up work; this is it.
+  - `ray-head` on #0 and `ray-worker` on #1-#30: systemd units running `ray start --block` as `ocs`, `Restart=always`, no `PrivateTmp` (Prometheus/Grafana read `/tmp/ray`).
+  - The head has `--num-cpus=0` (#0 also runs the desktop, Prometheus and Grafana) and the dashboard on `127.0.0.1:8265`.
+  - Every node is pinned to its wired address (`--node-ip-address=192.168.8.<10+N>`); without the pin, Ray could pick NetBird's `wt0`, `docker0` or Wi-Fi.
+- **Token auth (Ray 2.60):**
+  - Every node had its *own* token: `ray_check`'s local test clusters each made one, most at mode 644. The head's (made 2026-12-01, also Prometheus's copy) now goes to every node at 0600, as a file, never on a command line.
+  - Ray 2.60's `ray start` turns token mode on when a token file exists, but CLI clients (`ray status`) only send it with `RAY_AUTH_MODE=token`. A bare `ray status` on #0 got `InvalidAuthToken`. Fix: `RAY_AUTH_MODE=token` in the units and in `/etc/environment` on every node.
+  - Checked: a wrong token and `RAY_AUTH_MODE=disabled` are both refused by the head; the dashboard gives 401 without the token, 200 with it.
+- **Ansible snag:** the two tasks that read the head's token (`delegate_to` #0, `run_once`) came back UNREACHABLE when run from #10. `group_vars`' `HostKeyAlias={{ inventory_hostname }}` is filled in with the *original* host, so the connection to #0 checked #0's key under #10's name. It had worked from #1 only because an SSH control connection to #0 from a minute earlier was reused. Fix: those tasks set `HostKeyAlias` to the head's name.
+- **`ray_check` fixed for nodes in the cluster:** a bare `ray.init(num_cpus=2)` would attach to the running cluster and fail. It now checks for `ray-head`/`ray-worker` and then connects with `address="auto"` and pins its tasks to the node.
+- **Result:** 31 nodes, 120 CPUs (4 per worker), 306 GiB memory, 131 GiB object store.
+  - 120 SPREAD tasks landed on 30 distinct workers.
+  - A 1 GiB object moved node to node at **117 MB/s** (three pairs), the full gigabit line rate.
+  - FP32 matmul (1024², NumPy, one thread per task): one task 74 GFLOP/s. Per node: 75 at 1 task, **145 at 2 tasks, 143 at 4 tasks**, so the hyperthreads add nothing for dense math. Cluster total about **4.3 TFLOP/s**.
+  - **Recovery:** #7 rebooted (back in 92 s) and rejoined by itself. `systemctl restart ray-head` on #0: every worker's `ray start --block` exited, systemd restarted each once (`NRestarts=1` on all 30), and within about a minute `ray.nodes()` showed 31 alive and no dead records.
+  - Prometheus on #0 scrapes Ray's metrics from every node (Ray's discovery file, with the token).
+  - #0's `ocs-fleet` and wallpaper were still the old copies that marked #29/#30 out of use (committed 2026-12-14 but never deployed); `--tags desktop` deployed them, and all 31 now show as in Ray.
+
 ### Inference and models
 
 #### 2026-12-10: Inkling 2 Mini Worker A cutover
