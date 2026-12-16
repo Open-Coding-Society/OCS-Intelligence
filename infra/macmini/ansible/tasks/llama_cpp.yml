@@ -45,6 +45,7 @@
       table inet ocs_llama {
         chain input {
           type filter hook input priority 0; policy accept;
+          iif lo accept
           tcp dport { {{ ocs_llama_ports | join(', ') }} } ip saddr != {{ ocs_lan_prefix }}.10-{{ ocs_lan_prefix }}.40 drop
           tcp dport { {{ ocs_llama_ports | join(', ') }} } meta nfproto ipv6 drop
         }
