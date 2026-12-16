@@ -44,6 +44,8 @@ ocs_ray_head_num_cpus: 0
 # github.com/ggml-org/llama.cpp/releases, pinned with the sha256 GitHub publishes for it.
 ocs_llama_cpp_version: b13335
 ocs_llama_cpp_sha256: 68014731fa55d175a907b4ece891da0523ac4cc6e323e90bd3d442076c5d2a1c
+# Ports only the cluster's wired addresses may reach (llama-server, ggml-rpc-server).
+ocs_llama_ports: [8080, 8081, 50052, 50053]
 
 ocs_apt_packages:
   # Wi-Fi (BCM4360 needs the out-of-tree wl driver) and kernel builds

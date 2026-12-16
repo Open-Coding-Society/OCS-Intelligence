@@ -31,3 +31,48 @@
 
 - name: llama.cpp version
   ansible.builtin.debug: {msg: "{{ (ocs_llama_version.stdout_lines + ocs_llama_version.stderr_lines) | select('search', 'version') | list }}"}
+
+# ggml-rpc-server has no authentication, and the OCS LAN is shared with other class
+# groups. Only the Mac minis' wired addresses may reach the RPC and llama-server ports.
+- name: Firewall for llama.cpp's ports (only the cluster's wired addresses)
+  ansible.builtin.copy:
+    dest: /etc/ocs-llama-firewall.nft
+    mode: "0644"
+    content: |
+      # Managed by Ansible (tasks/llama_cpp.yml). Loaded by ocs-llama-firewall.service.
+      table inet ocs_llama
+      delete table inet ocs_llama
+      table inet ocs_llama {
+        chain input {
+          type filter hook input priority 0; policy accept;
+          tcp dport { {{ ocs_llama_ports | join(', ') }} } ip saddr != {{ ocs_lan_prefix }}.10-{{ ocs_lan_prefix }}.40 drop
+          tcp dport { {{ ocs_llama_ports | join(', ') }} } meta nfproto ipv6 drop
+        }
+      }
+  register: ocs_llama_fw_file
+
+- name: Load it at boot
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/ocs-llama-firewall.service
+    mode: "0644"
+    content: |
+      # Managed by Ansible (tasks/llama_cpp.yml).
+      [Unit]
+      Description=OCS: only cluster nodes reach llama.cpp's ports
+      Before=network-pre.target
+      Wants=network-pre.target
+      [Service]
+      Type=oneshot
+      RemainAfterExit=true
+      ExecStart=/usr/sbin/nft -f /etc/ocs-llama-firewall.nft
+      ExecStop=/usr/sbin/nft delete table inet ocs_llama
+      [Install]
+      WantedBy=multi-user.target
+  register: ocs_llama_fw_unit
+
+- name: Firewall on
+  ansible.builtin.systemd_service:
+    name: ocs-llama-firewall
+    enabled: true
+    state: "{{ 'restarted' if (ocs_llama_fw_file.changed or ocs_llama_fw_unit.changed) else 'started' }}"
+    daemon_reload: "{{ ocs_llama_fw_unit.changed }}"
