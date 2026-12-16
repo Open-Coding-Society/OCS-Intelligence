@@ -79,6 +79,11 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 - **Model:** Qwen3.5-4B Q4_K_M (unsloth GGUF, 2.74 GB, sha256 checked against Hugging Face), downloaded once to silver (`/srv/ocs-models`, ~4 MB/s on the school uplink) and served to the nodes from silver over the switch (`ocs-model-http`, temporary, `:8091`). The 27B / 35B-A3B / Flash-Next downloads were started and then stopped on the team's request; only the 4B was kept.
 - **llama.cpp b13335** prebuilt CPU release on #1-#30 (tag `llama`, pinned by sha256; it loads the Haswell CPU backend and includes `ggml-rpc-server`).
 - **Overnight job** on #0 (`~ocs/bench-2026-12-15/`, `run.log`; started 10:45, detached): copy the model to #1-#30; `llama-bench` (2 vs 4 threads) and `llama-batched-bench` (1/2/4/8 parallel) on #1; `llama-server` on all 30 (2 threads, 4 slots, API key, wired address only); load tests from #0 at 1, 4 and 8 clients per node, then a 20-minute soak with temperatures and clock speeds logged every minute. Results to be read and written up 2026-12-16.
+- **Results** ([capture](./captures/2026-12-16-macmini-qwen35-4b-benchmark.md)):
+  - One node: prompt processing about 13 tok/s, generation about 4.6 tok/s per stream and about 5.75 tok/s with 4 in parallel. 2 threads match 4.
+  - The cluster: **129 tok/s** with 1 client per node and **152 tok/s** with 4, with 0 errors. The good answer quality is in the capture.
+  - The first 4- and 8-client runs were invalid: aiohttp's default cap of 100 connections starved #26-#30. They were rerun with no cap.
+- **Thermals:** 15 nodes hit 95-100 °C and throttled to 1.5-2.1 GHz with the fan at its 4,800 RPM maximum, about 20% slower than the cool nodes (about 75-85 °C, 2.8 GHz). This is airflow or thermal paste, not fan control.
 - **Research report** (four tracks plus today's measurements): kept outside the public repo at `~/CSH/research/reports/Ray on old Mac minis.md`; its "apply now" settings are not applied yet (to check against Ray 2.60's code first).
 
 #### 2026-12-10: Inkling 2 Mini Worker A cutover
