@@ -20,3 +20,5 @@ python3 placement.py --pid "$TRIAL_PID" --label five-gpu --backend cpu --key-fil
 ```
 
 Each invocation warms the model on 1,024 tokens and defaults to five cold runs at 25,600 tokens. Repeat for each placement using distinct labels and include a baseline placement on the same private port. Compare the median and range across runs. Confirm the regular worker is healthy after ending the reserved window.
+
+The [December 16 read-only audit](../../evidence/captures/2026-12-16-qwen4-rig2-audit.html) records the observed queueing and cold prefill timings and proposes the order for subsequent trials.
