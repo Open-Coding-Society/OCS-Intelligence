@@ -60,5 +60,6 @@ Create `benchmarks/` and `weekly/` when you add their first file.
 | 2026-12-03 | [LiteLLM admin site](./captures/2026-12-03-litellm-admin-site.md). Public HTTPS sign-in, admin management access, and student-key rejection verified. |
 | 2026-12-03 | [Rig 2 `inferssd` inspection](./captures/2026-12-03-rig2-inferssd-inspection.md). Read-only check: `inferssd-systemd` container serving `Qwen3.8-Flash-Next-IQ4_XS` on GPU 0 (`127.0.0.1:8080` inside container); `ocs-llama` (`qwen3.6:35b-a3b`) moved to GPUs 1–8. |
 | 2026-12-15 | [Signed-in Bonsai latency in Open WebUI](./captures/2026-12-15-bonsai-webui-latency.md) |
+| 2026-12-15 | [Rig 1 Service B latency](./captures/2026-12-15-bonsai-latency.md) |
 
 Add a row for each new record, newest last. This week's work that a playbook should cover goes in [pending playbook material](./pending-playbook.md), sorted by week and category, until a playbook picks it up.

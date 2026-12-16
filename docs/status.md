@@ -1,9 +1,11 @@
 ---
 status: current
-last_verified: 2026-12-10
+last_verified: 2026-12-15
 ---
 
 # Status
+
+The December 15 rollout verified Service B and its Open WebUI integration. See [Bonsai latency](./operations/bonsai-latency.md). Other components retain their earlier verification dates.
 
 Rig 1 and EC2 were checked over NetBird SSH on **2026-12-10** for the Inkling cutover (see [pending playbook](../evidence/pending-playbook.md#2026-12-10-inkling-2-mini-worker-a-cutover)). Previously they were checked on **2026-11-30** for the [Bonsai cutover](../evidence/captures/2026-11-30-single-gpu-bonsai.md) and [context expansion](../evidence/captures/2026-11-30-bonsai-context-expansion.md). Rig 2's InferSSD API and both workers were checked over NetBird SSH on **2026-12-07**. See the [release comparison](../evidence/pending-playbook.md#2026-12-07-rig-2-inferssd-release-comparison) and the [last full hardware inventory](../evidence/captures/2026-10-19-rig2-ninth-gpu-driver-580.md).
 
@@ -19,7 +21,7 @@ The [public API key cutover](../evidence/captures/2026-12-02-key-service-cutover
 | `llama.cpp` CUDA runtimes | ✅ Worker B uses a separate PrismML build for Pascal (2026-11-30). See [workers](./architecture/workers.md#runtime-llamacpp) |
 | Model files (`/srv/ocs-intelligence/models/`) | ✅ Bonsai checksum verified and both retired Gemma 4 GGUFs removed (2026-11-30) |
 | Worker A (`inkling2-mini:26b`, 4 GPUs, port 8081) | ✅ Inkling 2 Mini UD-IQ4_XS. The live slot reports the expanded context in the [API model table](./reference/api.md). A direct request passed after expansion on 2026-12-10. The cutover test generated about 2.0 tok/s. |
-| Worker B (`bonsai2.5:27b`, 1 GPU, port 8082) | ✅ Running on GPU 4 with one 81,920-token slot, a `q4_0` KV cache, and plain decoding. A public streamed request with 20,512 input tokens passed. [Evidence](../evidence/captures/2026-11-30-bonsai-context-expansion.md) |
+| Worker B (`bonsai2.5:27b`, 3 GPUs, port 8082) | Running on GPUs 6, 2 and 0 with MTP, one 81,920-token slot and cross-request checkpoints. [Evidence](../evidence/captures/2026-12-15-bonsai-latency.md) |
 | Ollama (old single-worker path) | 🛑 Stopped (freed for the two new workers) |
 | FastAPI orchestrator (on the rig, `:9000`) | ✅ Running, healthy; routes both models |
 | EC2 admission gateway (`127.0.0.1:9100`) | ✅ Running behind LiteLLM with all three model lanes and private rig credentials |
