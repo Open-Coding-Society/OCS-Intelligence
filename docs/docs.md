@@ -61,6 +61,7 @@ Start here. Every doc in the repo is linked from this page, either directly or t
 | [Open WebUI and OCS sign-in](./operations/open-webui.md) | The chat site on EC2: check, update, admin access when sign-in breaks, roll back, student keys on the profile |
 | [Flash the Mac minis](./operations/flash-mac-minis.md) | Ubuntu Server on the Mac minis from autoinstall USB sticks |
 | [Set up the Mac minis](./operations/set-up-mac-minis.md) | After flashing: FIX stick (name, network), then Ansible (Wi-Fi, NetBird, Python, Ray) |
+| [Benchmark Qwen4 on Rig 2](./operations/benchmark-rig2-qwen4.md) | Synthetic baseline and placement comparisons |
 | [Bonsai latency](./operations/bonsai-latency.md) | Service B latency, WebUI policy, rollback and experiments |
 | [Tune Rig 1 speed](./operations/tune-rig1-speed.md) | Measure and tune the workers' llama.cpp settings using the GGUFs already on the rig |
 
