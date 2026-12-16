@@ -82,3 +82,13 @@ if __name__=='__main__':
         err=float(np.max(np.abs(ref-out)))
         print('prefix',n,'kv_heads',h,'queries',steps,'kernel_ms',round(ms,4),'max_abs_error',err,flush=True)
         assert np.allclose(out,ref,atol=2e-4,rtol=2e-4)
+
+    from resident import Resident
+    with Resident(cache2,10) as gpu:
+        first=gpu.decode(cache2.logical,query,*tail)
+        np.testing.assert_allclose(first,ref,rtol=2e-4,atol=2e-4)
+        gpu.rewind(cache2.logical+1)
+        second=gpu.decode(cache2.logical+1,query[1:],tail[0][1:],tail[1][1:])
+        np.testing.assert_allclose(second,ref[1:],rtol=2e-4,atol=2e-4)
+        assert gpu.position==128003
+        print('resident prefix, 3-row MTP, reject and rewind, 2-row retry passed',flush=True)

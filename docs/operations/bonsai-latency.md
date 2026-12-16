@@ -55,3 +55,7 @@ OPENBLAS_NUM_THREADS=1 python3 match_gpu.py "$FIXTURE"
 ```
 
 See the [grouped kernel timings and CPU agreement](../../evidence/captures/2026-12-15-bonsai-grouped-attention.md).
+
+### Resident cache rollback
+
+The [resident cache](../../infra/rig/bonsai/resident.py) tracks physical and logical positions independently and permits rewind within the exact tail. The CUDA harness tests a three-row speculative append, rewinds to retain one row, then retries two rows against the CPU reference.
