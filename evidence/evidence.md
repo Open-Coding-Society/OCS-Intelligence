@@ -63,5 +63,6 @@ Create `benchmarks/` and `weekly/` when you add their first file.
 | 2026-12-15 | [Rig 1 Service B latency](./captures/2026-12-15-bonsai-latency.md) |
 | 2026-12-15 | [Bonsai prefill microbatch comparison](./captures/2026-12-15-bonsai-prefill-batches.md) |
 | 2026-12-15 | [Offline Bonsai attention fitting](./captures/2026-12-15-bonsai-attention-matching.md) |
+| 2026-12-15 | [Offline Bonsai grouped CUDA attention](./captures/2026-12-15-bonsai-grouped-attention.md) |
 
 Add a row for each new record, newest last. This week's work that a playbook should cover goes in [pending playbook material](./pending-playbook.md), sorted by week and category, until a playbook picks it up.

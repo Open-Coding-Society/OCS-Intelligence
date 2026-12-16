@@ -44,3 +44,14 @@ OPENBLAS_NUM_THREADS=1 python3 long_shape.py "$FIXTURE"
 ```
 
 See the [held-out query and CPU fitting results](../../evidence/captures/2026-12-15-bonsai-attention-matching.md).
+
+### Grouped CUDA attention
+
+The [offline CUDA path](../../infra/rig/bonsai/match_decode.cu) reads packed Q4_0, per-head biases and an exact causal tail. Build it with CUDA 12.6 and run the harness on an idle Pascal GPU using the same fixture.
+
+```sh
+nvcc -std=c++17 -arch=sm_61 -O3 -shared -Xcompiler=-fPIC match_decode.cu -o match_decode.so
+OPENBLAS_NUM_THREADS=1 python3 match_gpu.py "$FIXTURE"
+```
+
+See the [grouped kernel timings and CPU agreement](../../evidence/captures/2026-12-15-bonsai-grouped-attention.md).
