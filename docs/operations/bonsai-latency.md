@@ -24,3 +24,7 @@ Rig 1 uses the 98-bank systemd drop-in for Service B. Its release is `/opt/ocs-b
 To roll back B, check the drop-in still points to this release and drain B. Move only `/etc/systemd/system/ocs-llama-b.service.d/98-bank.conf` outside the drop-in directory, reload systemd and restart only `ocs-llama-b`. Confirm that the previous 97-vram-prefix release answers on loopback port 8082. The earlier GPU 4 template predates this setup.
 
 See the [worker rollout measurements](../../evidence/captures/2026-12-15-bonsai-latency.md).
+
+## Prefill batch-size benchmark
+
+Run `python3 rowsbench.py "$FIXTURE_DIR"` with the rig's `rowsbench` binary in the current directory and `rt` set to the Prism runtime library directory. Keep the script next to the `trials/` directory so it can check Service B's idle slot before each matrix run. The fixture directory supplies synthetic `up.weights`, `down.weights` and `qkv.weights` files. See the [recorded 256-, 512- and 1,024-row timings](../../evidence/captures/2026-12-15-bonsai-prefill-batches.md).
