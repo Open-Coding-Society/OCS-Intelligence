@@ -80,3 +80,9 @@ Build the exact-Q4_0 verification variant from the adjacent [CUDA source](../../
 python3 adapt.py "$MATCH_DECODE_CU"
 bash build.sh "$RUNTIME" gqa
 ```
+
+### Isolated worker comparison
+
+Copy [bench.py](../../infra/rig/bonsai/bench.py) into the trial working directory next to `compare.py`. Use the synthetic `tokens-25600.bin` and the matching `second.json` reference. Rerun `adapt.py` on the trial copy before the comparison to add both candidate libraries to its launcher.
+
+**Running `bash go.sh` takes Service B offline for the comparison.** It requires an authorized maintenance window and the matching original release in `control.py`. It checks the only slot for idleness and uses a runtime-only systemd override for B on loopback port 19082. The controller and its stop hook restore the original configuration. Confirm the recorded unit completed, the temporary override is gone and `python3 livecheck.py` reports the original worker ready on 8082. Verify the kernel activation messages in B's journal before interpreting times. Keep token files and worker credentials on the rig.
