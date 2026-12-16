@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
-"""ocs-wallpaper: the mastermac's (#0) desktop wallpaper, drawn from the live cluster.
+"""ocs-wallpaper: the mastermac's (#0) desktop and lock-screen wallpaper, from the live cluster.
 
+Since 2026-12-16 the wallpaper is the cluster dashboard's wallpaper view (ocs-dashboard,
+http://127.0.0.1:8099/?wallpaper), rendered by headless Firefox into
+~/.local/share/ocs/cluster-wallpaper.png every 30 s (ocs-wallpaper.timer). If that fails (the
+dashboard or Firefox down), it falls back to the ring map below, drawn the same way as before
+and converted to the same PNG. `--map` forces the map.
+
+The ring map:
 The Mac mini cluster as a star: one switch, so every node is one hop from the head. #0 sits
 in the middle, #1-#N on a ring. With a probe from `ocs-fleet --json`:
   filled lavender   node answers on the LAN (a small dot inside: on the wired link)
@@ -36,7 +43,12 @@ SURFACE0, SURFACE1, OVERLAY0 = "#313244", "#45475a", "#6c7086"
 TEXT, SUBTEXT0 = "#cdd6f4", "#a6adc8"
 PEACH, LAVENDER, MAUVE, GREEN, RED = "#fab387", "#b4befe", "#cba6f7", "#a6e3a1", "#f38ba8"
 
-LIVE = Path.home() / ".local/share/ocs/cluster-wallpaper.svg"
+LIVE = Path.home() / ".local/share/ocs/cluster-wallpaper.svg"     # the ring map (fallback)
+LIVE_PNG = Path.home() / ".local/share/ocs/cluster-wallpaper.png"  # what GNOME shows
+# The wallpaper is the cluster dashboard's wallpaper view, rendered by headless Firefox. The
+# Firefox snap can only write under ~/snap/firefox/common, so it renders there first.
+DASHBOARD_URL = os.environ.get("OCS_WALLPAPER_URL", "http://127.0.0.1:8099/?wallpaper")
+FIREFOX_DIR = Path.home() / "snap/firefox/common/ocs-wallpaper"
 STATE = Path.home() / ".cache/ocs-wallpaper.json"
 
 
@@ -196,6 +208,34 @@ def write_atomic(path: Path, text: str) -> None:
     os.replace(tmp, path)            # GNOME's file monitor sees the swap and repaints
 
 
+def render_dashboard() -> bool:
+    """Screenshot the dashboard's wallpaper view into LIVE_PNG. False if anything failed."""
+    FIREFOX_DIR.mkdir(parents=True, exist_ok=True)
+    shot = FIREFOX_DIR / "shot.png"
+    shot.unlink(missing_ok=True)
+    try:
+        subprocess.run(["timeout", "-k", "5", "90", "firefox", "--headless", "--no-remote",
+                        "--profile", str(FIREFOX_DIR / "profile"), "--window-size=1920,1080",
+                        "--screenshot", str(shot), DASHBOARD_URL],
+                       capture_output=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    if not shot.exists() or shot.stat().st_size < 20_000:          # a blank page is tiny
+        return False
+    LIVE_PNG.parent.mkdir(parents=True, exist_ok=True)
+    os.replace(shot, LIVE_PNG)        # GNOME's file monitor sees the swap and repaints
+    return True
+
+
+def render_map_png() -> None:
+    """Fallback: the ring map, as the PNG GNOME is pointed at."""
+    tmp = LIVE_PNG.with_suffix(".tmp.png")
+    r = subprocess.run(["rsvg-convert", "-w", str(W), "-h", str(H), "-o", str(tmp), str(LIVE)],
+                       capture_output=True)
+    if r.returncode == 0:
+        os.replace(tmp, LIVE_PNG)
+
+
 def main(argv: list[str]) -> int:
     if "--static" in argv:
         out = Path(argv[-1]) if argv[-1].endswith(".svg") else LIVE
@@ -224,6 +264,8 @@ def main(argv: list[str]) -> int:
     if key(prev) != key(cur) or not LIVE.exists() or "--force" in argv:
         write_atomic(LIVE, svg(cur))
     write_atomic(STATE, json.dumps(cur))
+    if "--map" in argv or not render_dashboard():
+        render_map_png()
     return 0
 
 

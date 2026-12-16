@@ -142,7 +142,22 @@
     force: false
     mode: "0644"
 
-- name: User service and timer (live wallpaper every minute)
+- name: Live wallpaper PNG exists from the start (the ring map; ocs-wallpaper replaces it with the dashboard)
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.command:
+    cmd: rsvg-convert -w 1920 -h 1080 -o .local/share/ocs/cluster-wallpaper.png .local/share/ocs/cluster-wallpaper.svg
+    chdir: "~"
+    creates: "~/.local/share/ocs/cluster-wallpaper.png"
+
+- name: Headless Firefox profile for rendering the wallpaper (no first-run pages)
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.file: {path: ~/snap/firefox/common/ocs-wallpaper/profile, state: directory, mode: "0700"}
+
+- name: Its settings
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.copy: {src: dashboard/user.js, dest: ~/snap/firefox/common/ocs-wallpaper/profile/user.js, mode: "0644"}
+
+- name: User service and timer (live wallpaper every 30 s)
   become_user: "{{ ocs_desktop_user }}"
   ansible.builtin.copy: {src: "desktop/{{ item }}", dest: "~/.config/systemd/user/{{ item }}", mode: "0644"}
   loop: [ocs-wallpaper.service, ocs-wallpaper.timer]

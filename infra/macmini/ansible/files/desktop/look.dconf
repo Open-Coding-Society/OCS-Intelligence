@@ -27,14 +27,14 @@ dynamic-workspaces=false
 center-new-windows=true
 
 [org/gnome/desktop/background]
-picture-uri='file:///home/ocs/.local/share/ocs/cluster-wallpaper.svg'
-picture-uri-dark='file:///home/ocs/.local/share/ocs/cluster-wallpaper.svg'
+picture-uri='file:///home/ocs/.local/share/ocs/cluster-wallpaper.png'
+picture-uri-dark='file:///home/ocs/.local/share/ocs/cluster-wallpaper.png'
 picture-options='zoom'
 primary-color='#11111b'
 color-shading-type='solid'
 
 [org/gnome/desktop/screensaver]
-picture-uri='file:///home/ocs/.local/share/ocs/cluster-wallpaper.svg'
+picture-uri='file:///home/ocs/.local/share/ocs/cluster-wallpaper.png'
 picture-options='zoom'
 primary-color='#11111b'
 
@@ -97,6 +97,7 @@ click-action='focus-or-appspread'
 [org/gnome/shell/extensions/blur-my-shell]
 sigma=30
 brightness=0.6
+pipelines={'pipeline_default': {'name': <'Default'>, 'effects': <[<{'type': <'dual_kawase_blur'>, 'id': <'effect_000000000000'>, 'params': <{'unscaled_radius': <30>, 'brightness': <0.59999999999999998>}>}>]>}, 'pipeline_default_light': {'name': <'Default (Light mode)'>, 'effects': <[<{'type': <'dual_kawase_blur'>, 'id': <'effect_default_light_blur'>, 'params': <{'unscaled_radius': <30>, 'brightness': <1>}>}>, <{'type': <'color'>, 'id': <'effect_default_light_color'>, 'params': <{'color': <(1.0, 1.0, 1.0, 0.5)>, 'blend_mode': <3>}>}>]>}, 'pipeline_liquid_glass': {'name': <'Liquid Glass'>, 'effects': <[<{'type': <'luminosity'>, 'id': <'effect_liquid_glass_luminosity'>, 'params': <{'saturation_multiplicator': <1.1000000000000001>}>}>, <{'type': <'refraction'>, 'id': <'effect_liquid_glass_refraction'>, 'params': <{'tint': <0>}>}>, <{'type': <'noise'>, 'id': <'effect_liquid_glass_noise'>, 'params': <{'noise': <0.10000000000000001>}>}>]>}, 'pipeline_vapor_glass': {'name': <'Vapor Glass'>, 'effects': <[<{'type': <'luminosity'>, 'id': <'effect_vapor_glass_luminosity'>, 'params': <{'saturation_multiplicator': <1.1000000000000001>}>}>, <{'type': <'wave'>, 'id': <'effect_vapor_glass_wave'>}>, <{'type': <'refraction'>, 'id': <'effect_vapor_glass_refraction'>, 'params': <{'tint': <0>}>}>, <{'type': <'noise'>, 'id': <'effect_vapor_glass_noise'>, 'params': <{'noise': <0.10000000000000001>}>}>]>}, 'pipeline_classic_light_background': {'name': <'Classic Light Background'>, 'effects': <[<{'type': <'dual_kawase_blur'>, 'id': <'effect_classic_light_blur'>, 'params': <{'unscaled_radius': <30>, 'brightness': <0.59999999999999998>}>}>, <{'type': <'color'>, 'id': <'effect_classic_light_color'>, 'params': <{'color': <(1.0, 1.0, 1.0, 0.25)>, 'blend_mode': <17>}>}>]>}, 'pipeline_classic_dark_background': {'name': <'Classic Dark Background'>, 'effects': <[<{'type': <'dual_kawase_blur'>, 'id': <'effect_classic_dark_blur'>, 'params': <{'unscaled_radius': <30>, 'brightness': <0.59999999999999998>}>}>, <{'type': <'color'>, 'id': <'effect_classic_dark_color'>, 'params': <{'color': <(0.40000000000000002, 0.40000000000000002, 0.40000000000000002, 0.34999999999999998)>, 'blend_mode': <17>}>}>]>}, 'pipeline_ocs_clear': {'name': <'OCS clear (lock screen, no blur)'>, 'effects': <@av []>}}
 
 [org/gnome/shell/extensions/blur-my-shell/panel]
 blur=true
@@ -112,9 +113,15 @@ blur=true
 [org/gnome/shell/extensions/blur-my-shell/applications]
 blur=false
 
-# The lock screen shows the live cluster map, so it isn't blurred.
+# The lock screen shows the cluster dashboard (the wallpaper) sharp. GNOME's own lock screen
+# blurs the background (radius 90, 65% brightness), and blur-my-shell's lock-screen blur=false
+# just hands that back. So blur-my-shell takes over the lock screen with "pipeline_ocs_clear",
+# a pipeline with no effects. The other pipelines are blur-my-shell's own defaults (v78).
 [org/gnome/shell/extensions/blur-my-shell/lockscreen]
-blur=false
+blur=true
+pipeline='pipeline_ocs_clear'
+pipeline-dark='pipeline_ocs_clear'
+pipeline-auto-mode=false
 
 [org/gnome/shell/extensions/blur-my-shell/popup]
 static-blur=true

@@ -16,7 +16,11 @@ By the end you can read the cluster at a glance on the room monitor, open the co
 
 ## What's on the screen
 
-**The wallpaper is a live map of the cluster.** #0 is in the middle, #1–#30 on the ring. Every minute, `ocs-wallpaper` probes the fleet and redraws the map if anything changed:
+**The wallpaper is the cluster dashboard** (since 2026-12-16), on the desktop and on the lock screen.
+- **What draws it:** every 30 s, `ocs-wallpaper` renders the dashboard's wallpaper view (`http://127.0.0.1:8099/?wallpaper`) with headless Firefox into `~/.local/share/ocs/cluster-wallpaper.png`, and GNOME repaints.
+- **Layout:** the rack wall is on the left and the last-hour charts on the right. The middle column is left clear where GNOME's lock-screen clock goes.
+- **Lock screen:** GNOME blurs its background, so blur-my-shell takes over the lock screen with an effects-free pipeline, `pipeline_ocs_clear` in `look.dconf`, and the dashboard shows sharp.
+- **Fallback:** if the dashboard or Firefox fails, `ocs-wallpaper` draws the earlier ring map into the same file instead (`ocs-wallpaper --map` forces it):
 
 | Looks like | Means |
 |---|---|
@@ -24,11 +28,10 @@ By the end you can read the cluster at a glance on the room monitor, open the co
 | Small dark centre in the dot | It answers on the cable |
 | Green, glowing dot and spoke | It has joined the Ray cluster (from the Ray dashboard on #0) |
 | Red ring | No answer on either link for two probes in a row (about 2 minutes) |
-| Dashed grey ring | Out of use (#29, #30 until they get power cables) |
 
-The caption counts nodes that are up and in Ray, and gives the time of the last change. When a node drops or comes back, a desktop notification names it.
+- **Notifications:** when a node drops or comes back, a desktop notification names it, whichever picture is showing.
 
-**The cluster dashboard opens at login,** full-screen (Firefox kiosk; Alt+F4 closes it, "Cluster dashboard" in the dock reopens it). Added 2026-12-16.
+**The cluster dashboard, full page:** "Cluster dashboard" in the dock (or `ocs-dashboard-kiosk`) opens it full-screen in Firefox, live every 5 s, with hover details; Alt+F4 closes it. It opened at login for a few hours on 2026-12-16, until it became the wallpaper.
 - **The rack wall:** every Mac mini drawn where it sits, six to a rack, with #0 as the head.
   - **Tint:** CPU temperature, on the 35–100 °C scale shown beside it.
   - **Text:** temperature, % busy and the live clock speed.
@@ -52,7 +55,7 @@ Closing the window leaves the session running. Reopen it with **Super+Shift+Ente
 **Screen lock** (team decision, 2026-12-08):
 - One root service, `ocs-screen-lock`, does all of the locking (`journalctl -u ocs-screen-lock` shows what it watches and when it locks).
 - After 10 minutes with no keyboard or mouse input, the screen locks. The service reads the keyboard and mouse itself. GNOME's own idle counter missed real input on #0, and the first version, which trusted it, locked every 30 s while people typed (fixed 2026-12-14).
-- The lock screen shows the live map, unblurred, with the clock. GNOME would turn the monitor off when locked, so the service nudges a virtual mouse 1 px every 20 s while locked. Its nudges don't count as input.
+- The lock screen shows the wallpaper (the cluster dashboard) sharp, with GNOME's clock in the clear middle column. Until 2026-12-16 it was actually blurred: GNOME blurs the lock-screen background itself, which blur-my-shell's `blur=false` didn't stop. GNOME would turn the monitor off when locked, so the service nudges a virtual mouse 1 px every 20 s while locked. Its nudges don't count as input.
 - GNOME's own idle lock isn't used because its timer also blanks the screen.
 - GDM signs `ocs` in automatically, so after a reboot or power cut the map, cockpit and timers come back with nobody there. The session locks itself about 8 s after an automatic login.
 - To unlock, type `ocs`'s password. From a laptop: `loginctl unlock-session <id>` over SSH.

@@ -1,5 +1,6 @@
 # The cluster wall display on the head (#0): ocs-dashboard serves one page and a JSON snapshot
-# from Prometheus on 127.0.0.1:8099, and Firefox shows it full-screen on the monitor at login.
+# from Prometheus on 127.0.0.1:8099. Its wallpaper view (/?wallpaper) is the desktop and lock-screen
+# background (ocs-wallpaper renders it every 30 s); the dock opens the full page in a Firefox kiosk.
 # Needs monitoring.yml (Prometheus) first. Files: files/dashboard/. Guide: docs/guides/mastermac-desktop.md
 - name: Dashboard folder
   ansible.builtin.file: {path: /usr/local/lib/ocs-dashboard, state: directory, mode: "0755"}
@@ -37,6 +38,6 @@
   become_user: "{{ ocs_desktop_user }}"
   ansible.builtin.copy: {src: dashboard/user.js, dest: ~/snap/firefox/common/ocs-dashboard/user.js, mode: "0644"}
 
-- name: The dashboard opens at login on the monitor
+- name: No kiosk at login since the wallpaper became the dashboard (2026-12-16); the dock opens it
   become_user: "{{ ocs_desktop_user }}"
-  ansible.builtin.copy: {src: dashboard/ocs-dashboard.desktop, dest: ~/.config/autostart/ocs-dashboard.desktop, mode: "0644"}
+  ansible.builtin.file: {path: ~/.config/autostart/ocs-dashboard.desktop, state: absent}

@@ -92,6 +92,36 @@ svg { display: block; width: 100%; overflow: visible; }
 footer { display: flex; justify-content: space-between; color: var(--overlay0); font-size: 14px; }
 #problem { color: var(--critical); }
 
+/* ---- wallpaper view (/?wallpaper): rendered to the desktop and lock-screen background every
+   minute. GNOME draws its own clock (lock screen: centred, from a third of the way down), top
+   bar (32 px) and dock (bottom centre), so the middle column keeps that space clear. ---- */
+body.wallpaper { padding: 52px 40px 28px; grid-template-rows: 1fr; }
+body.wallpaper header, body.wallpaper footer, body.wallpaper #clock { display: none; }
+body.wallpaper main { grid-template-columns: 720px minmax(0, 1fr) 700px; }
+body.wallpaper .wall { grid-template-rows: auto auto 1fr; gap: 14px; }
+body.wallpaper .wall h1 { font-size: 34px; }
+body.wallpaper #summary { font-size: 18px; margin-top: 6px; }
+body.wallpaper .rack { grid-template-columns: 36px repeat(var(--per-rack, 6), minmax(0, 1fr)); gap: 8px; }
+body.wallpaper .rack-name b { font-size: 18px; }
+body.wallpaper .rack-name { font-size: 0; }
+body.wallpaper .rack-name b { font-size: 18px; }
+body.wallpaper .mini { padding: 8px 10px 10px; border-radius: 12px; }
+body.wallpaper .mini .num { font-size: 26px; }
+body.wallpaper .mini .temp { font-size: 20px; }
+body.wallpaper .mini .detail { font-size: 13px; }
+body.wallpaper .mini .ray { top: 10px; right: 10px; width: 12px; height: 12px; }
+body.wallpaper .mini.head { width: 230px; min-height: 104px; }
+body.wallpaper .wall-top { gap: 0; }
+body.wallpaper #center { display: grid; grid-template-rows: auto 1fr auto auto; gap: 18px; min-height: 0; padding-bottom: 56px; }
+body.wallpaper #center .legend { flex-direction: column; align-items: flex-start; gap: 10px; }
+body.wallpaper #center .scale { grid-template-columns: auto 1fr auto; width: 100%; }
+body.wallpaper .facts { grid-template-columns: repeat(2, 1fr); }
+body.wallpaper .raybox .used { font-size: 38px; }
+body.wallpaper aside { grid-template-rows: auto auto 1fr; padding-bottom: 8px; }
+body.wallpaper #wp-updated { color: var(--overlay0); font-size: 14px; }
+#center, #wp-updated { display: none; }
+body.wallpaper #center, body.wallpaper #wp-updated { display: grid; }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (max-width: 1300px) { main { grid-template-columns: 1fr; } .mini.head { width: 200px; } }
 </style>
@@ -229,7 +259,9 @@ function paint(node, throttleC) {
   } else {
     t.temp.textContent = node.temp == null ? "– °C" : Math.round(node.temp) + " °C";
     const ghz = node.ghz == null ? "" : node.ghz.toFixed(1) + " GHz";
-    t.detail.textContent = hot ? "▲ Throttling at " + (ghz || "– GHz")
+    const compact = document.body.classList.contains("wallpaper");
+    t.detail.textContent = compact ? (hot ? "▲ " : "") + (ghz || "–")
+      : hot ? "▲ Throttling at " + (ghz || "– GHz")
       : (node.cpu == null ? "–" : Math.round(node.cpu) + "% busy") + (ghz ? ", " + ghz : "");
     t.bar.firstChild.style.width = Math.max(0, Math.min(100, node.cpu || 0)) + "%";
   }
@@ -352,15 +384,32 @@ async function refresh(initial) {
   if (s.history && s.at - lastHistoryAt > 55) {
     lastHistoryAt = s.at;
     const h = s.history.series;
-    lineChart($("cpuchart"), [{ points: h.cpu || [], color: "var(--series-1)" }], { yMax: 100, unit: "%" });
+    const chartH = document.body.classList.contains("wallpaper") ? 170 : 120;
+    lineChart($("cpuchart"), [{ points: h.cpu || [], color: "var(--series-1)" }], { yMax: 100, unit: "%", height: chartH });
     lineChart($("tempchart"), [
       { label: "hottest", points: h.temp_max || [], color: "var(--series-2)", nudge: -8 },
       { label: "average", points: h.temp_avg || [], color: "var(--series-1)", nudge: 10 },
-    ], { yMax: 100, unit: " °C" });
+    ], { yMax: 100, unit: " °C", height: chartH });
     heatmap($("heatmap"), s.history, s.config);
   }
   $("updated").textContent = "Updated " + new Date(s.at * 1000).toTimeString().slice(0, 8) + " from Prometheus on #0, every 5 seconds";
+  const upd = $("wp-updated");
+  if (upd) upd.textContent = "As of " + new Date(s.at * 1000).toTimeString().slice(0, 5) + ", redrawn every 30 seconds";
 }
+/* Wallpaper view: same parts, rearranged around GNOME's clock, top bar and dock. */
+if (new URLSearchParams(location.search).has("wallpaper")) {
+  document.body.classList.add("wallpaper");
+  const center = Object.assign(document.createElement("section"), { id: "center" });
+  const spacer = document.createElement("div");                     // the lock screen's clock goes here
+  const upd = Object.assign(document.createElement("div"), { id: "wp-updated" });
+  center.append(document.querySelector(".legend"), spacer, document.querySelector(".raybox"), upd);
+  document.querySelector("main").insertBefore(center, document.querySelector("aside"));
+  const wall = document.querySelector(".wall");
+  const titles = document.createElement("div");
+  titles.append(document.querySelector("h1"), $("summary"));
+  wall.prepend(titles);
+}
+
 refresh(window.OCS_INITIAL_STATE);     // the server embeds the first snapshot, so the page paints at once
 setInterval(() => refresh(), 5000);
 addEventListener("resize", () => { lastHistoryAt = 0; });

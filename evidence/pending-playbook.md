@@ -34,6 +34,12 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
   - Rendered again with made-up load, a throttling rack and a down node, to check those states. That fixed a wrapped label that overflowed its tile.
   - Deployed with `failed=0`; the kiosk on the monitor polls about every 5 s.
 - **Assumed:** racks hold #1–#6, #7–#12 and so on. Not checked in the room; `ocs_dashboard_racks` in #0's host_vars fixes it.
+- **Then made the wallpaper** (team: "is there a way to make this the wallpaper"):
+  - The page has a wallpaper view (`/?wallpaper`): no clock or footer, compact tiles, and the middle column kept clear for GNOME's lock-screen clock. GNOME's code places that clock centred, starting a third of the way down.
+  - Every 30 s, `ocs-wallpaper` renders the wallpaper view with headless Firefox (about 8 s and 2 s of CPU per render; the team said CPU on #0 doesn't matter) into `cluster-wallpaper.png`. Desktop and lock screen point at that file. If the render fails, it draws the ring map into the same PNG.
+  - **Lock-screen blur found:** GNOME 50's unlock dialog blurs its background itself (radius 90, brightness 0.65). blur-my-shell's lock-screen `blur=false` just hands that back, so the 2026-12-08 note "lock screen shows the map unblurred" was wrong. Fix: blur-my-shell takes over the lock screen with a pipeline that has no effects (`pipeline_ocs_clear`, added to its `pipelines` with the defaults kept).
+  - The kiosk no longer opens at login, since the desktop itself shows the dashboard. The dock still opens the live page.
+  - Checked: the live PNG on #0 is the dashboard view and redraws about every 30 s. **Not seen:** the lock screen itself (GNOME refuses remote screenshots); a look at the monitor while locked would confirm the sharp background and where the clock lands.
 
 
 ### Networking and access
