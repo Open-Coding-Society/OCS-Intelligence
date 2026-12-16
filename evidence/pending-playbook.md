@@ -111,6 +111,40 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
   - The cluster: **129 tok/s** with 1 client per node and **152 tok/s** with 4, with 0 errors. The good answer quality is in the capture.
   - The first 4- and 8-client runs were invalid: aiohttp's default cap of 100 connections starved #26-#30. They were rerun with no cap.
 - **Thermals:** 15 nodes hit 95-100 °C and throttled to 1.5-2.1 GHz with the fan at its 4,800 RPM maximum, about 20% slower than the cool nodes (about 75-85 °C, 2.8 GHz). This is airflow or thermal paste, not fan control.
+
+#### 2026-12-16: tuning tests, a second research round, and the overnight model runs
+- **Research** (four tracks plus the measurements; report outside the repo at `~/CSH/research/reports/Big models on Mac mini cluster.md`):
+  - On these CPUs, speed follows *active* parameters, not file size.
+  - Mixture-of-experts models with about 3B active (Qwen3.6-35B-A3B on a 2-node RPC pair) should run about as fast as the 4B.
+  - Qwen3.8-27B (dense) works out to about 0.7 tok/s.
+  - Flash-Next's 28.8 GB engram table is one tensor (`per_layer_token_embd.weight`, checked in the GGUF header). It can't be spread over nodes, so it is read from the host's disk.
+- **Disks:** every Mac mini has a 5,400 RPM laptop HDD, not an SSD (`lsblk`). Models are loaded into RAM (`-lm dio` for llama-server, `-lm none` for llama-bench).
+- **Firewall:** `ocs-llama-firewall` (tag `llama`): only the cluster's wired addresses reach ports 8080/8081/50052/50053, and loopback is allowed. `ggml-rpc-server` has no authentication. NetBird adds its own `wt0` accept rule into the table.
+- **Tuning matrix on #13** (llama-bench, tok/s):
+  - Qwen3.5-2B Q4_0: repack off → on took generation from 9.4 to **11.6** and prompts from 23 to **31.5**.
+  - Qwen3.5-4B Q4_K_M: repack made little difference (5.0 → 5.2).
+  - 4 threads add 4-12% to prompt speed and nothing to generation. Flash attention: no effect.
+  - A 4-token batch costs 1.8× one token on the 2B and 2.3× on the 4B.
+- **RPC plumbing (2B):** 11.7 tok/s on one node; 8.9 tok/s with the layers on an RPC partner. That's about 25% overhead, so RPC is only for models that don't fit on one node.
+- **Turbo off on hot #21:** no gain (4.7-4.9 tok/s either way; mean 87-90 °C, about 2.6 GHz).
+- **Incident (job-runner bug), 12:08-14:40:**
+  - The runner's GGUF-header reader asked silver for the first 8 MB, but `python -m http.server` ignores `Range` and sent the whole 18 GB file. The reader held it in memory: 6.2 GB RSS on #0.
+  - #0 then thrashed: zram swap full, load 40, sshd too slow to answer.
+  - Found through #0's node exporter over NetBird. The laptop had also left the OCS LAN, and its NetBird session had expired and was renewed with SSO.
+  - Fixed: the process was killed and the reader now reads at most 8 MB. #0 recovered (13.4 GB available).
+- **Dry run caught a second bug:** b13335's `llama-server` has no `--no-mmap`. The overnight servers use `-lm dio` instead.
+- **Downloads** to silver, capped to about 5 MB/s in school hours, more after 16:30 (timer):
+  - Qwen3.5-2B Q4_0, LFM2.5-8B-A1B Q4_0, Gemma 4 E2B Q4_0 and gemma-4-26B-A4B IQ4_NL.
+  - Qwen3.6-35B-A3B IQ4_NL: swapped from IQ4_XS, which AVX2 doesn't repack.
+  - Qwen3.8-27B and Flash-Next.
+- **Overnight runner** on #0 (`~ocs/jobs-2026-12-16/`):
+  1. Small models one per node on all 30 workers.
+  2. 35B-A3B on 15 RPC pairs plus a 20-minute load soak.
+  3. gemma-26B-A4B pairs.
+  4. 27B pairs.
+  5. Flash-Next on silver plus 8 RPC workers, allowed to fail.
+
+  Each model writes solutions to all 542 HumanEval+ and MBPP+ problems. They are saved and scored later in a sandbox, so no model-written code runs on the cluster. Servers run under `systemd-run` with `MemoryMax` and no swap.
 - **Research report** (four tracks plus today's measurements): kept outside the public repo at `~/CSH/research/reports/Ray on old Mac minis.md`; its "apply now" settings are not applied yet (to check against Ray 2.60's code first).
 
 #### 2026-12-10: Inkling 2 Mini Worker A cutover
