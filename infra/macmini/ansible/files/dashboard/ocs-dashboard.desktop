@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Cluster dashboard
+GenericName=Cluster wall display
+Comment=Every Mac mini by rack: temperature, load, clock speed, Ray (full screen; Alt+F4 closes)
+Exec=ocs-dashboard-kiosk
+Icon=network-workgroup
+Terminal=false
+Categories=System;Monitor;
+Keywords=cluster;dashboard;ray;racks;temperature;

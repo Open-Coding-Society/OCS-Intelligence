@@ -15,6 +15,27 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 
 ## Week of 2026-12-14
 
+### Rigs and hardware
+
+#### 2026-12-16: cluster wall display on #0 (`ocs-dashboard`)
+
+- **Asked (team):** "a proper cluster dashboard or use ray dashboard; just something that looks nice", once all 31 were connected.
+- **Built:** a custom wall display rather than Ray's dashboard. Ray's needs its token in the browser and lists nodes as a table; it stays a click away.
+  - **Centrepiece, a rack wall:** 30 Mac minis drawn six to a rack, plus #0 as the head. Tint is CPU temperature on a 35–100 °C heat scale with a legend. Each tile shows its number, temperature, % busy and live clock speed. Throttling (≥ 95 °C) gets a red outline and "▲ Throttling at … GHz"; a node that doesn't answer gets a dashed outline.
+  - **Header:** a one-sentence summary.
+  - **Right column:** Ray's CPUs in use, tasks, actors and object store; one-hour charts of fleet CPU and of hottest/average temperature, kept as separate charts with no dual axis, in two colours validated for colour-blind separation on the dark surface; and a node-by-time temperature strip.
+  - **Style:** Catppuccin Mocha like the desktop, with IBM Plex Sans Condensed (`fonts-ibm-plex`).
+- **How it runs:**
+  - `ocs-dashboard` is a stdlib Python service (`DynamicUser`, localhost `:8099`). It queries Prometheus: node exporter for up/temperature/load/clock/memory/fan/network, Ray's metrics for nodes, CPUs, tasks and actors. Ray IPs map back to Post-it numbers.
+  - The first snapshot is embedded in the page so it paints at once; after that it polls every 5 s, and range queries are cached for 60 s.
+  - Firefox kiosk with its own profile opens it at login; the cockpit no longer autostarts. Tag `dashboard`.
+- **Checked:**
+  - Rendered in Firefox on #0 against live data: 31 of 31 answering, 31 in Ray, 120 CPUs idle. The strip showed an earlier load spike.
+  - Rendered again with made-up load, a throttling rack and a down node, to check those states. That fixed a wrapped label that overflowed its tile.
+  - Deployed with `failed=0`; the kiosk on the monitor polls about every 5 s.
+- **Assumed:** racks hold #1–#6, #7–#12 and so on. Not checked in the room; `ocs_dashboard_racks` in #0's host_vars fixes it.
+
+
 ### Networking and access
 
 #### 2026-12-14: Mac minis on the GS348 switch; wired is now the main link (decision 0016)

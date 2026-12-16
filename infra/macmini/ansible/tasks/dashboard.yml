@@ -1,0 +1,42 @@
+# The cluster wall display on the head (#0): ocs-dashboard serves one page and a JSON snapshot
+# from Prometheus on 127.0.0.1:8099, and Firefox shows it full-screen on the monitor at login.
+# Needs monitoring.yml (Prometheus) first. Files: files/dashboard/. Guide: docs/guides/mastermac-desktop.md
+- name: Dashboard folder
+  ansible.builtin.file: {path: /usr/local/lib/ocs-dashboard, state: directory, mode: "0755"}
+
+- name: Dashboard service files
+  ansible.builtin.copy: {src: "dashboard/{{ item.src }}", dest: "/usr/local/lib/ocs-dashboard/{{ item.src }}", mode: "{{ item.mode }}"}
+  loop:
+    - {src: ocs-dashboard, mode: "0755"}
+    - {src: index.html, mode: "0644"}
+  loop_control: {label: "{{ item.src }}"}
+  notify: Restart dashboard
+
+- name: Which Mac mini sits where (ocs_dashboard_racks)
+  ansible.builtin.template: {src: ocs-dashboard.json.j2, dest: /etc/ocs-dashboard.json, mode: "0644"}
+  notify: Restart dashboard
+
+- name: Dashboard unit
+  ansible.builtin.copy: {src: dashboard/ocs-dashboard.service, dest: /etc/systemd/system/ocs-dashboard.service, mode: "0644"}
+  notify: Restart dashboard
+
+- name: Dashboard runs
+  ansible.builtin.systemd_service: {name: ocs-dashboard, enabled: true, state: started, daemon_reload: true}
+
+- name: Kiosk launcher command
+  ansible.builtin.copy: {src: dashboard/ocs-dashboard-kiosk, dest: /usr/local/bin/ocs-dashboard-kiosk, mode: "0755"}
+
+- name: App launcher (dock and app grid)
+  ansible.builtin.copy: {src: dashboard/ocs-dashboard.desktop, dest: /usr/local/share/applications/ocs-dashboard.desktop, mode: "0644"}
+
+- name: Kiosk's own Firefox profile
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.file: {path: ~/snap/firefox/common/ocs-dashboard, state: directory, mode: "0700"}
+
+- name: Kiosk profile settings (no first-run or restore pages)
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.copy: {src: dashboard/user.js, dest: ~/snap/firefox/common/ocs-dashboard/user.js, mode: "0644"}
+
+- name: The dashboard opens at login on the monitor
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.copy: {src: dashboard/ocs-dashboard.desktop, dest: ~/.config/autostart/ocs-dashboard.desktop, mode: "0644"}

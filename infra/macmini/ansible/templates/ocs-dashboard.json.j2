@@ -1,0 +1,7 @@
+{
+  "_comment": "Managed by Ansible (tasks/dashboard.yml, ocs_dashboard_racks in #0's host_vars): which Mac mini sits where.",
+  "lan_prefix": "{{ ocs_lan_prefix }}",
+  "head": 0,
+  "racks": {{ ocs_dashboard_racks | to_json }},
+  "throttle_c": {{ ocs_dashboard_throttle_c }}
+}

@@ -39,6 +39,7 @@ The EC2 loopback ports for LiteLLM and PostgreSQL come from the [key service dep
 | Rig 2 | `0.0.0.0` | 9000 | `ocs-orchestrator` (one model) | EC2 and `outbound-only` peers over NetBird (Rig 1 since `rigs-to-rigs` was removed on 2026-12-08: no) ([policies](../architecture/network.md#access-policies)), **and anything on the OCS LAN** (same as Rig 1) |
 | Rig 2 | `127.0.0.1` | 8081 | `ocs-llama` (`qwen3.6:35b-a3b`, GPUs 1–8) | Rig 2 only |
 | Mac mini #0 (`mastermac`, cluster head) | `127.0.0.1` | 9090 | Prometheus: every Mac mini's node exporter, Ray's metrics once a head runs ([`tasks/monitoring.yml`](../../infra/macmini/ansible/tasks/monitoring.yml)). Since 2026-12-08 | #0 only; from a laptop `ssh -L 9090:127.0.0.1:9090 ocs@<#0>` |
+| Mac mini #0 | `127.0.0.1` | 8099 | `ocs-dashboard`: the cluster wall display, full-screen on #0's monitor, and its `/api/state` JSON, from Prometheus ([`tasks/dashboard.yml`](../../infra/macmini/ansible/tasks/dashboard.yml)). Since 2026-12-16 | #0 only; `ssh -L 8099:127.0.0.1:8099 ocs@<#0>` |
 | Mac mini #0 | `127.0.0.1` | 3000 | Grafana 13: home dashboard *OCS Fleet*, *Node Exporter Full*, Ray's dashboards; anonymous Viewer, `admin` for edits. Since 2026-12-08 | #0 only; `ssh -L 3000:127.0.0.1:3000 ocs@<#0>` |
 | Mac mini #0 | `127.0.0.1` | 8265 | Ray dashboard (`ray-head`, since 2026-12-15; token auth, `~/.ray/auth_token`) | #0 only |
 | Mac mini #0 | `192.168.8.10` (wired) | 6379 | Ray GCS (`ray-head`); the workers and drivers connect here, with the token | OCS LAN; token required |

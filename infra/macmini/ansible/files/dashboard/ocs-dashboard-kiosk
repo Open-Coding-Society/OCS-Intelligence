@@ -1,0 +1,8 @@
+#!/bin/sh
+# Open the cluster dashboard full-screen on #0's monitor (Firefox kiosk, its own profile so
+# no session-restore or first-run pages). Alt+F4 closes it; the dock's "Cluster dashboard"
+# opens it again. Managed by Ansible (infra/macmini/ansible/tasks/dashboard.yml).
+PROFILE="$HOME/snap/firefox/common/ocs-dashboard"     # the Firefox snap can write here
+URL=http://127.0.0.1:8099/
+for i in $(seq 1 30); do curl -sf -o /dev/null "$URL" && break; sleep 2; done   # at login, wait for the service
+exec firefox --kiosk --no-remote --profile "$PROFILE" "$URL"

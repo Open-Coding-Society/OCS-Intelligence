@@ -125,9 +125,9 @@
       com.mitchellh.ghostty.desktop
     mode: "0644"
 
-- name: The cockpit opens at login, so the room monitor shows the cluster
+- name: The cockpit no longer opens at login; the cluster dashboard does (tasks/dashboard.yml)
   become_user: "{{ ocs_desktop_user }}"
-  ansible.builtin.copy: {src: desktop/ocs-cockpit.desktop, dest: ~/.config/autostart/ocs-cockpit.desktop, mode: "0644"}
+  ansible.builtin.file: {path: ~/.config/autostart/ocs-cockpit.desktop, state: absent}
 
 # --- Live wallpaper: the cluster ring redrawn from a fleet probe every minute -----------------
 - name: Live wallpaper folder

@@ -28,7 +28,20 @@ By the end you can read the cluster at a glance on the room monitor, open the co
 
 The caption counts nodes that are up and in Ray, and gives the time of the last change. When a node drops or comes back, a desktop notification names it.
 
-**The cockpit opens at login:** a maximized Ghostty window running tmux session `cockpit`.
+**The cluster dashboard opens at login,** full-screen (Firefox kiosk; Alt+F4 closes it, "Cluster dashboard" in the dock reopens it). Added 2026-12-16.
+- **The rack wall:** every Mac mini drawn where it sits, six to a rack, with #0 as the head.
+  - **Tint:** CPU temperature, on the 35–100 °C scale shown beside it.
+  - **Text:** temperature, % busy and the live clock speed.
+  - **Bar:** load.
+  - **Green ring:** joined Ray.
+  - **Red outline and "▲ Throttling at … GHz":** 95 °C or more.
+  - **Dashed outline and "Not answering":** down.
+- **The header** says in one sentence how many are answering, how many are in Ray and how many CPUs are in use, and names anything down or throttling.
+- **The right column:** Ray's CPUs in use, tasks running and waiting, actors, object store, network in and the hottest CPU. Below that, two charts for the last hour (fleet CPU busy; hottest and average CPU temperature), and a strip of every node's temperature for the last hour, rack by rack, which shows when and where throttling happened.
+- **Data:** `ocs-dashboard` reads Prometheus on #0 every 5 s (`http://127.0.0.1:8099`, localhost only). Hover a tile for memory, fan speed and network.
+- **Rack order is assumed:** #1–#6 in rack 1, and so on. If the racks are arranged differently, change `ocs_dashboard_racks` in [#0's host_vars](../../infra/macmini/ansible/host_vars/ocs-intelligence-macmini-0.yml) and rerun `--tags dashboard`.
+
+**The cockpit** is a maximized Ghostty window running tmux session `cockpit`. It opened at login until 2026-12-16, when the dashboard took over.
 - Window 1 (`cluster`): `ocs-fleet` (every node's wired and Wi-Fi ping, and Ray membership, refreshed every 5 s) beside `btop`.
 - Window 2 (`shell`): a shell.
 
@@ -62,6 +75,7 @@ Closing the window leaves the session running. Reopen it with **Super+Shift+Ente
 
 | Command | Does |
 |---|---|
+| `ocs-dashboard-kiosk` | Open the cluster dashboard full-screen (`systemctl status ocs-dashboard` for its service) |
 | `ocs-fleet` | Live fleet table. `--once` prints it once; `--json` prints one probe as JSON |
 | `ocs-cockpit` (or `cockpit`) | Attach to the cockpit session (creates it if needed) |
 | `ocs-wallpaper --force` | Probe and redraw the wallpaper now |

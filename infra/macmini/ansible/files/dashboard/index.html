@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCS Intelligence cluster</title>
+<!-- The cluster wall display on the mastermac (#0). Data: /api/state (ocs-dashboard).
+     Managed by Ansible (infra/macmini/ansible/files/dashboard/). -->
+<style>
+:root {
+  /* Catppuccin Mocha, as on the desktop */
+  --crust: #11111b; --mantle: #181825; --base: #1e1e2e;
+  --surface0: #313244; --surface1: #45475a; --overlay0: #6c7086;
+  --subtext: #a6adc8; --text: #cdd6f4;
+  --peach: #fab387;                 /* the head, as on the wallpaper */
+  --series-1: #6f8ff0;              /* chart series, validated on --base */
+  --series-2: #e07a3c;
+  --ray: #a6e3a1;                   /* joined Ray: always with its mark and label */
+  --critical: #f38ba8;              /* throttling / down: always with an icon and words */
+  --font: "IBM Plex Sans Condensed", "IBM Plex Sans", "Ubuntu Sans", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--crust); color: var(--text); }
+body { font-family: var(--font); font-variant-numeric: tabular-nums; font-size: 17px; line-height: 1.35;
+  display: grid; grid-template-rows: auto 1fr auto; padding: 28px 40px 18px; gap: 22px; }
+
+header { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 32px; }
+h1 { margin: 0; font-weight: 500; font-size: 46px; line-height: 1.05; letter-spacing: -0.01em; }
+#summary { margin: 8px 0 0; font-size: 22px; color: var(--subtext); max-width: 70ch; }
+#summary strong { color: var(--text); font-weight: 500; }
+#clock { font-size: 64px; font-weight: 300; line-height: 1; letter-spacing: -0.02em; }
+#clock small { display: block; font-size: 17px; color: var(--overlay0); text-align: right; letter-spacing: 0; margin-top: 6px; }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) 560px; gap: 40px; min-height: 0; }
+
+/* ---- the rack wall ---- */
+.wall { display: grid; grid-template-rows: auto 1fr; gap: 18px; min-height: 0; }
+.wall-top { display: flex; align-items: center; gap: 28px; }
+.racks { display: grid; grid-template-rows: repeat(var(--racks, 5), 1fr); gap: 14px; min-height: 0; }
+.rack { display: grid; grid-template-columns: 64px repeat(var(--per-rack, 6), minmax(0, 1fr)); gap: 10px; min-height: 0; }
+.rack-name { align-self: center; color: var(--overlay0); font-size: 15px; line-height: 1.2; }
+.rack-name b { display: block; color: var(--subtext); font-weight: 500; font-size: 22px; }
+
+.mini { position: relative; border-radius: 14px; padding: 10px 14px 12px; min-height: 0;
+  background: color-mix(in oklab, var(--heat, var(--surface0)) 34%, var(--mantle));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--heat, var(--surface1)) 55%, transparent);
+  display: grid; grid-template-rows: auto auto 1fr auto; transition: background-color .6s, box-shadow .6s; }
+.mini .num { font-size: 34px; font-weight: 600; line-height: 1; }
+.mini .temp { font-size: 26px; font-weight: 400; margin-top: 4px; }
+.mini .detail { align-self: end; font-size: 15px; color: var(--subtext); }
+.mini .bar { height: 4px; border-radius: 2px; background: color-mix(in oklab, var(--text) 14%, transparent); margin-top: 8px; overflow: hidden; }
+.mini .bar i { display: block; height: 100%; border-radius: 2px; background: var(--text); width: 0; transition: width .6s; }
+.mini .ray { position: absolute; top: 13px; right: 13px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ray); }
+.mini.throttling { box-shadow: inset 0 0 0 2px var(--critical); }
+.mini.throttling .detail { color: var(--critical); }
+.mini.down { background: var(--mantle); box-shadow: none; outline: 2px dashed var(--surface1); outline-offset: -2px; }
+.mini.down .num { color: var(--overlay0); }
+.mini.down .temp { color: var(--critical); font-size: 20px; }
+.mini.head { box-shadow: inset 0 0 0 2px var(--peach); width: 280px; min-height: 124px; }
+.mini.head .num { color: var(--peach); }
+
+.legend { display: flex; align-items: center; gap: 22px; color: var(--subtext); font-size: 15px; flex-wrap: wrap; }
+.scale { display: grid; grid-template-columns: auto 220px auto; align-items: center; gap: 10px; }
+.scale .ramp { height: 10px; border-radius: 5px; position: relative; }
+.scale .tick { position: absolute; top: -5px; width: 2px; height: 20px; background: var(--critical); border-radius: 1px; }
+.key { display: inline-flex; align-items: center; gap: 8px; }
+.key .ring { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ray); }
+.key .crit { width: 16px; height: 12px; border-radius: 4px; box-shadow: inset 0 0 0 2px var(--critical); }
+.key .dash { width: 16px; height: 12px; border-radius: 4px; outline: 2px dashed var(--surface1); outline-offset: -2px; }
+
+/* ---- side column ---- */
+aside { display: grid; grid-template-rows: auto auto auto 1fr; gap: 26px; min-height: 0; }
+h2 { margin: 0 0 10px; font-size: 19px; font-weight: 500; color: var(--text); }
+h2 span { color: var(--overlay0); font-weight: 400; }
+.raybox .used { font-size: 44px; font-weight: 300; line-height: 1; }
+.raybox .used small { font-size: 20px; color: var(--subtext); }
+.meter { height: 8px; border-radius: 4px; background: var(--surface0); margin: 12px 0 14px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--ray); border-radius: 4px; width: 0; transition: width .6s; }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 18px; margin: 0; }
+.facts div { display: flex; flex-direction: column-reverse; }
+.facts dt { color: var(--subtext); font-size: 15px; }
+.facts dd { margin: 0; font-size: 24px; }
+
+svg { display: block; width: 100%; overflow: visible; }
+.grid line { stroke: var(--surface0); stroke-width: 1; }
+.axis text { fill: var(--overlay0); font-size: 13px; font-family: var(--font); }
+.endlabel { font-size: 14px; font-family: var(--font); fill: var(--text); }
+.chart { position: relative; }
+.tip { position: absolute; pointer-events: none; background: var(--surface0); color: var(--text); padding: 6px 10px;
+  border-radius: 8px; font-size: 14px; white-space: nowrap; transform: translate(-50%, -110%); display: none; }
+
+footer { display: flex; justify-content: space-between; color: var(--overlay0); font-size: 14px; }
+#problem { color: var(--critical); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (max-width: 1300px) { main { grid-template-columns: 1fr; } .mini.head { width: 200px; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>OCS Intelligence cluster</h1>
+    <p id="summary">Reading the cluster…</p>
+  </div>
+  <div id="clock">--:--<small></small></div>
+</header>
+
+<main>
+  <section class="wall" aria-label="Mac minis by rack">
+    <div class="wall-top">
+      <div class="mini head" id="head"></div>
+      <div class="legend">
+        <div class="scale" aria-label="Tile colour is CPU temperature">
+          <span>35 °C</span><div class="ramp" id="ramp"><i class="tick" id="tick"></i></div><span>100 °C</span>
+        </div>
+        <span class="key"><i class="ring"></i>In Ray</span>
+        <span class="key"><i class="crit"></i>Throttling</span>
+        <span class="key"><i class="dash"></i>Not answering</span>
+      </div>
+    </div>
+    <div class="racks" id="racks"></div>
+  </section>
+
+  <aside>
+    <section class="raybox" aria-label="Ray">
+      <h2>Ray <span id="raynodes"></span></h2>
+      <div class="used" id="cpus">– <small>of – CPUs in use</small></div>
+      <div class="meter"><i id="cpumeter"></i></div>
+      <dl class="facts">
+        <div><dt>tasks running</dt><dd id="tasks">–</dd></div>
+        <div><dt>tasks waiting</dt><dd id="waiting">–</dd></div>
+        <div><dt>actors</dt><dd id="actors">–</dd></div>
+        <div><dt>object store</dt><dd id="objstore">–</dd></div>
+        <div><dt>network in</dt><dd id="netin">–</dd></div>
+        <div><dt>hottest CPU</dt><dd id="hottest">–</dd></div>
+      </dl>
+    </section>
+    <section aria-label="Fleet CPU, last hour">
+      <h2>CPU busy across the fleet <span>last hour</span></h2>
+      <div class="chart" id="cpuchart"></div>
+    </section>
+    <section aria-label="CPU temperature, last hour">
+      <h2>CPU temperature <span>last hour</span></h2>
+      <div class="chart" id="tempchart"></div>
+    </section>
+    <section aria-label="Temperature by node, last hour" style="min-height:0">
+      <h2>Each node's temperature <span>last hour, rack by rack</span></h2>
+      <div class="chart" id="heatmap"></div>
+    </section>
+  </aside>
+</main>
+
+<footer>
+  <span id="updated"></span>
+  <span id="problem" role="status"></span>
+  <span>Drill down: Ray dashboard at localhost:8265, Grafana at localhost:3000</span>
+</footer>
+
+<!--INITIAL-->
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const pad2 = n => String(n).padStart(2, "0");
+const NS = "http://www.w3.org/2000/svg";
+
+/* Semantic heat: cool blue to hot red, lightness rising with temperature (legend shown). */
+const HEAT = [[35, "#25314f"], [50, "#34528f"], [65, "#7a5c9e"], [80, "#e07a3c"], [95, "#f0505a"], [100, "#ff6b6b"]];
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function heat(t) {
+  if (t == null) return null;
+  if (t <= HEAT[0][0]) return HEAT[0][1];
+  for (let i = 1; i < HEAT.length; i++) {
+    const [t1, c1] = HEAT[i];
+    if (t <= t1) {
+      const [t0, c0] = HEAT[i - 1], f = (t - t0) / (t1 - t0), a = hex(c0), b = hex(c1);
+      return "rgb(" + a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(",") + ")";
+    }
+  }
+  return HEAT[HEAT.length - 1][1];
+}
+const rampPct = t => (t - 35) / 65 * 100;
+$("ramp").style.background = "linear-gradient(90deg," + HEAT.map(([t, c]) => `${c} ${(t - 35) / 65 * 100}%`).join(",") + ")";
+
+const fmtBits = b => b == null ? "–" : b >= 1e9 ? (b / 1e9).toFixed(1) + " Gb/s" : b >= 1e6 ? (b / 1e6).toFixed(0) + " Mb/s" : (b / 1e3).toFixed(0) + " kb/s";
+const fmtBytes = b => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : (b / 1e6).toFixed(0) + " MB";
+const count = n => Math.round(n).toLocaleString();
+
+/* ---- the rack wall ---- */
+let built = false;
+function tile(el, n) {
+  const t = el._parts || (el._parts = {
+    num: Object.assign(document.createElement("div"), { className: "num" }),
+    temp: Object.assign(document.createElement("div"), { className: "temp" }),
+    detail: Object.assign(document.createElement("div"), { className: "detail" }),
+    bar: Object.assign(document.createElement("div"), { className: "bar" }),
+    ray: Object.assign(document.createElement("div"), { className: "ray", title: "In Ray", role: "img", ariaLabel: "In Ray" }),
+  });
+  if (!t.bar.firstChild) { t.bar.append(document.createElement("i")); el.append(t.num, t.temp, t.detail, t.bar, t.ray); }
+  return t;
+}
+function build(cfg) {
+  const racks = $("racks");
+  racks.style.setProperty("--racks", cfg.racks.length);
+  racks.style.setProperty("--per-rack", Math.max(...cfg.racks.map(r => r.length)));
+  cfg.racks.forEach((rack, i) => {
+    const row = document.createElement("div");
+    row.className = "rack";
+    row.innerHTML = `<div class="rack-name"><b>${i + 1}</b>rack</div>`;
+    rack.forEach(n => { const m = document.createElement("div"); m.className = "mini"; m.id = "mini" + n; row.append(m); });
+    racks.append(row);
+  });
+  $("head").id = "mini" + cfg.head;
+  built = true;
+}
+function paint(node, throttleC) {
+  const el = $("mini" + node.n);
+  if (!el) return;
+  const t = tile(el, node.n);
+  const hot = node.up && node.temp != null && node.temp >= throttleC;
+  el.classList.toggle("down", !node.up);
+  el.classList.toggle("throttling", hot);
+  el.style.setProperty("--heat", node.up ? heat(node.temp) : "");
+  t.num.textContent = node.head ? "#0 head" : pad2(node.n);
+  t.ray.style.display = node.up && node.ray ? "" : "none";
+  if (!node.up) {
+    t.temp.textContent = "Not answering";
+    t.detail.textContent = "check health.py " + node.n;
+    t.bar.firstChild.style.width = "0";
+  } else {
+    t.temp.textContent = node.temp == null ? "– °C" : Math.round(node.temp) + " °C";
+    const ghz = node.ghz == null ? "" : node.ghz.toFixed(1) + " GHz";
+    t.detail.textContent = hot ? "▲ Throttling at " + (ghz || "– GHz")
+      : (node.cpu == null ? "–" : Math.round(node.cpu) + "% busy") + (ghz ? ", " + ghz : "");
+    t.bar.firstChild.style.width = Math.max(0, Math.min(100, node.cpu || 0)) + "%";
+  }
+  el.title = `#${node.n}: ` + (node.up
+    ? `${node.temp ?? "–"} °C, ${Math.round(node.cpu ?? 0)}% busy, ${node.ghz?.toFixed(2) ?? "–"} GHz, ` +
+      `memory ${Math.round(node.mem ?? 0)}%, fan ${Math.round(node.fan ?? 0)} rpm, in ${fmtBits(node.rx)}` +
+      (node.ray ? `, Ray CPUs in use ${node.ray_cpu_used}` : ", not in Ray")
+    : "not answering on the LAN");
+}
+
+/* ---- charts: one axis each, hairline grid, 2px lines, crosshair tooltip ---- */
+function lineChart(host, series, { height = 120, yMax = null, unit = "", fmt = v => Math.round(v) + unit }) {
+  host.innerHTML = "";
+  const W = host.clientWidth || 520, H = height, L = 36, R = 78, T = 6, B = 22;
+  const all = series.flatMap(s => s.points);
+  if (!all.length) { host.textContent = "No data from Prometheus for the last hour."; return; }
+  const x0 = Math.min(...all.map(p => p[0])), x1 = Math.max(...all.map(p => p[0]));
+  const top = yMax ?? Math.max(10, Math.ceil(Math.max(...all.map(p => p[1])) / 10) * 10);
+  const sx = x => L + (x - x0) / Math.max(1, x1 - x0) * (W - L - R), sy = y => T + (1 - y / top) * (H - T - B);
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
+  let g = `<g class="grid">`;
+  for (const v of [0, top / 2, top]) g += `<line x1="${L}" x2="${W - R}" y1="${sy(v)}" y2="${sy(v)}"/>`;
+  g += `</g><g class="axis">`;
+  for (const v of [0, top / 2, top]) g += `<text x="${L - 6}" y="${sy(v) + 4}" text-anchor="end">${Math.round(v)}</text>`;
+  g += `<text x="${L}" y="${H - 4}">${new Date(x0 * 1000).toTimeString().slice(0, 5)}</text>`;
+  g += `<text x="${W - R}" y="${H - 4}" text-anchor="end">now</text></g>`;
+  for (const s of series) {
+    if (!s.points.length) continue;
+    const d = s.points.map((p, i) => (i ? "L" : "M") + sx(p[0]).toFixed(1) + " " + sy(p[1]).toFixed(1)).join("");
+    g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const last = s.points[s.points.length - 1];
+    g += `<circle cx="${sx(last[0])}" cy="${sy(last[1])}" r="4" fill="${s.color}" stroke="var(--crust)" stroke-width="2"/>`;
+    g += `<text class="endlabel" x="${W - R + 10}" y="${sy(last[1]) + 5 + (s.nudge || 0)}">${s.label ? s.label + " " : ""}${fmt(last[1])}</text>`;
+  }
+  g += `<line id="xh" y1="${T}" y2="${H - B}" stroke="var(--overlay0)" stroke-width="1" style="display:none"/>`;
+  svg.innerHTML = g;
+  const tip = Object.assign(document.createElement("div"), { className: "tip" });
+  host.append(svg, tip);
+  const xh = svg.querySelector("#xh");
+  svg.addEventListener("pointermove", ev => {
+    const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width;
+    if (x < L || x > W - R) { xh.style.display = tip.style.display = "none"; return; }
+    const tx = x0 + (x - L) / (W - L - R) * (x1 - x0);
+    const near = series.map(s => s.points.reduce((a, p) => Math.abs(p[0] - tx) < Math.abs(a[0] - tx) ? p : a, s.points[0]));
+    xh.setAttribute("x1", sx(near[0][0])); xh.setAttribute("x2", sx(near[0][0])); xh.style.display = "";
+    tip.style.display = "block"; tip.style.left = (sx(near[0][0]) / W * r.width) + "px"; tip.style.top = "0px";
+    tip.textContent = new Date(near[0][0] * 1000).toTimeString().slice(0, 5) + "  " +
+      series.map((s, i) => (s.label ? s.label + " " : "") + fmt(near[i][1])).join(", ");
+  });
+  svg.addEventListener("pointerleave", () => { xh.style.display = tip.style.display = "none"; });
+}
+
+function heatmap(host, hist, cfg) {
+  host.innerHTML = "";
+  const order = [cfg.head, ...cfg.racks.flat()];
+  const cols = Math.round((hist.heat_end - hist.heat_start) / hist.heat_step) + 1;
+  const W = host.clientWidth || 520, L = 36, gap = 1;
+  const rowH = Math.max(4, Math.floor((host.parentElement.clientHeight - 40) / order.length) - gap);
+  const cw = (W - L) / cols, sep = 6;                  // a gap after the head's row
+  const y = r => r * (rowH + gap) + (r > 0 ? sep : 0), H = y(order.length);
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
+  let g = `<g class="axis">`;
+  let r0 = 1;
+  g += `<text x="${L - 6}" y="${y(0) + rowH}" text-anchor="end">#0</text>`;
+  for (const rack of cfg.racks) { g += `<text x="${L - 6}" y="${y(r0) + rowH + 2}" text-anchor="end">${pad2(rack[0])}</text>`; r0 += rack.length; }
+  g += "</g>";
+  order.forEach((n, r) => {
+    for (const [t, v] of hist.heat[String(n)] || []) {
+      const c = Math.round((t - hist.heat_start) / hist.heat_step);
+      g += `<rect x="${(L + c * cw).toFixed(1)}" y="${y(r)}" width="${(cw - gap).toFixed(1)}" height="${rowH}" rx="1" fill="${heat(v)}"><title>#${n}, ${new Date(t * 1000).toTimeString().slice(0, 5)}: ${Math.round(v)} °C</title></rect>`;
+    }
+  });
+  svg.innerHTML = g;
+  host.append(svg);
+}
+
+/* ---- polling ---- */
+function tickClock() {
+  const d = new Date();
+  $("clock").firstChild.nodeValue = d.toTimeString().slice(0, 5);
+  $("clock").querySelector("small").textContent = d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+}
+setInterval(tickClock, 1000); tickClock();
+
+let lastHistoryAt = 0;
+async function refresh(initial) {
+  let s = initial;
+  if (!s) try {
+    const r = await fetch("/api/state", { cache: "no-store" });
+    s = await r.json();
+    if (!r.ok) throw new Error(s.error || r.statusText);
+  } catch (e) {
+    $("problem").textContent = "Can't read the cluster right now: " + e.message + ". Check ocs-dashboard and prometheus on #0.";
+    return;
+  }
+  $("problem").textContent = s.cluster.prometheus ? "" : "Prometheus on #0 returned no data.";
+  if (!built) { build(s.config); $("tick").style.left = rampPct(s.config.throttle_c) + "%"; }
+  const c = s.cluster, th = s.config.throttle_c;
+  s.nodes.forEach(n => paint(n, th));
+
+  const down = s.nodes.filter(n => !n.up).map(n => "#" + n.n);
+  const parts = [`<strong>${c.up} of ${c.total}</strong> Mac minis are answering`];
+  if (down.length) parts[0] += ` (${down.join(", ")} ${down.length === 1 ? "is" : "are"} not)`;
+  parts.push(c.ray_nodes ? `${c.ray_nodes} are in Ray with ${count(c.cpus_total)} CPUs, ${c.cpus_used ? "<strong>" + count(c.cpus_used) + " in use</strong>" : "all idle"}` : "Ray isn't running");
+  if (c.throttling) parts.push(`<strong>${c.throttling} ${c.throttling === 1 ? "is" : "are"} throttling</strong> from heat`);
+  $("summary").innerHTML = parts.join(". ") + ".";
+
+  $("raynodes").textContent = c.ray_nodes ? `${c.ray_nodes} nodes joined` : "not running";
+  $("cpus").innerHTML = `${count(c.cpus_used)} <small>of ${count(c.cpus_total)} CPUs in use</small>`;
+  $("cpumeter").style.width = (c.cpus_total ? c.cpus_used / c.cpus_total * 100 : 0) + "%";
+  $("tasks").textContent = count(c.tasks_running);
+  $("waiting").textContent = count(c.tasks_waiting);
+  $("actors").textContent = count(c.actors_alive);
+  $("objstore").textContent = c.objstore_total ? fmtBytes(c.objstore_used) : "–";
+  $("netin").textContent = fmtBits(c.net_rx);
+  $("hottest").textContent = c.temp_max == null ? "–" : Math.round(c.temp_max) + " °C";
+
+  if (s.history && s.at - lastHistoryAt > 55) {
+    lastHistoryAt = s.at;
+    const h = s.history.series;
+    lineChart($("cpuchart"), [{ points: h.cpu || [], color: "var(--series-1)" }], { yMax: 100, unit: "%" });
+    lineChart($("tempchart"), [
+      { label: "hottest", points: h.temp_max || [], color: "var(--series-2)", nudge: -8 },
+      { label: "average", points: h.temp_avg || [], color: "var(--series-1)", nudge: 10 },
+    ], { yMax: 100, unit: " °C" });
+    heatmap($("heatmap"), s.history, s.config);
+  }
+  $("updated").textContent = "Updated " + new Date(s.at * 1000).toTimeString().slice(0, 8) + " from Prometheus on #0, every 5 seconds";
+}
+refresh(window.OCS_INITIAL_STATE);     // the server embeds the first snapshot, so the page paints at once
+setInterval(() => refresh(), 5000);
+addEventListener("resize", () => { lastHistoryAt = 0; });
+</script>
+</body>
+</html>

@@ -195,3 +195,47 @@ def test_head_secrets_stay_out_of_the_repo():
     assert "lookup('ansible.builtin.ini', 'MASTERMAC_GRAFANA_ADMIN_PASSWORD'" in hv
     cn = (ANSIBLE / "tasks" / "control_node.yml").read_text()
     assert "no_log: true" in cn and "NETBIRD_API_TOKEN" not in cn
+
+
+DASH = FILES / "dashboard"
+dash_loader = importlib.machinery.SourceFileLoader("ocs_dashboard", str(DASH / "ocs-dashboard"))
+dash_spec = importlib.util.spec_from_loader("ocs_dashboard", dash_loader)
+dashboard = importlib.util.module_from_spec(dash_spec)
+dash_loader.exec_module(dashboard)
+
+
+def test_dashboard_maps_ray_ips_to_post_it_numbers():
+    assert dashboard.node_of_ip("192.168.8.10", "192.168.8") == 0     # head, wired
+    assert dashboard.node_of_ip("192.168.8.37", "192.168.8") == 27    # wired .10+N
+    assert dashboard.node_of_ip("192.168.8.77", "192.168.8") == 27    # Wi-Fi .50+N
+    assert dashboard.node_of_ip("192.168.8.120", "192.168.8") is None
+    assert dashboard.node_of_ip("10.0.0.12", "192.168.8") is None
+
+
+def test_dashboard_page_and_config():
+    page = (DASH / "index.html").read_text()
+    assert "<!--INITIAL-->" in page and "/api/state" in page
+    import jinja2
+    hv = host_vars()
+    racks = [[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]]
+    env = jinja2.Environment()
+    env.filters["to_json"] = json.dumps          # Ansible's filter
+    cfg = json.loads(env.from_string((ANSIBLE / "templates" / "ocs-dashboard.json.j2").read_text())
+                     .render(ocs_lan_prefix="192.168.8", ocs_dashboard_racks=racks, ocs_dashboard_throttle_c=95))
+    assert cfg["racks"] == racks and cfg["head"] == 0
+    flat = [n for rack in hv["ocs_dashboard_racks"] for n in rack]
+    assert sorted(flat) == list(range(1, 31)) and len(set(flat)) == 30
+
+
+def test_every_file_the_dashboard_task_copies_exists():
+    tasks = yaml.safe_load((ANSIBLE / "tasks" / "dashboard.yml").read_text())
+    for t in tasks:
+        copy = t.get("ansible.builtin.copy") or {}
+        src = copy.get("src", "")
+        if not src:
+            continue
+        if "{{ item.src }}" in src:
+            for item in t["loop"]:
+                assert (FILES / "dashboard" / item["src"]).is_file()
+        else:
+            assert (FILES / src).is_file(), src

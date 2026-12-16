@@ -9,6 +9,16 @@ ocs_monitoring_server: true
 ocs_metrics_link: wired              # every node on the GS348 since 2026-12-14 (decision 0016)
 ocs_metrics_nodes: "{{ range(0, 31) | list }}"   # #0-#30
 ocs_prometheus_retention: 90d
+
+# The cluster wall display (tasks/dashboard.yml): which Mac mini sits where, rack by rack, in
+# the order they stand. Assumed number order (2026-12-16); fix it here if the racks differ.
+ocs_dashboard_racks:
+  - [1, 2, 3, 4, 5, 6]
+  - [7, 8, 9, 10, 11, 12]
+  - [13, 14, 15, 16, 17, 18]
+  - [19, 20, 21, 22, 23, 24]
+  - [25, 26, 27, 28, 29, 30]
+ocs_dashboard_throttle_c: 95       # tiles at or above this are marked throttling (15 hit 95-100 C on 2026-12-15)
 ocs_grafana_admin_password: "{{ lookup('ansible.builtin.ini', 'MASTERMAC_GRAFANA_ADMIN_PASSWORD', type='properties', file=ocs_env_file, default='', interpolation=false) }}"
 
 # Its desktop look and cluster-head tools: tasks/desktop_look.yml, files/desktop/.
@@ -27,6 +37,7 @@ ocs_desktop_packages:
   - librsvg2-bin               # rsvg-convert: render the SVG wallpaper to check it
   - gnome-shell-extension-manager
   - python3-evdev               # ocs-screen-lock: reads input devices, virtual mouse
+  - fonts-ibm-plex              # the cluster dashboard's type
   - libnotify-bin               # notify-send: ocs-wallpaper's node down/back notices
 # Pinned extension zips, kept in files/desktop/extensions/ (extensions.gnome.org drops old
 # versions); the README there says how to update one.

@@ -42,6 +42,9 @@
     - ansible.builtin.import_tasks: tasks/monitoring.yml
       when: ocs_monitoring_server | default(false) | bool
       tags: monitoring
+    - ansible.builtin.import_tasks: tasks/dashboard.yml
+      when: ocs_monitoring_server | default(false) | bool
+      tags: [monitoring, dashboard]
     - ansible.builtin.import_tasks: tasks/wifi_watchdog.yml
       when: ocs_wifi_ssid | length > 0
       tags: [network, watchdog]
@@ -80,6 +83,8 @@
       ansible.builtin.systemd_service: {name: grafana-server, state: restarted, daemon_reload: true}
     - name: Restart screen lock
       ansible.builtin.systemd_service: {name: ocs-screen-lock, state: restarted, daemon_reload: true}
+    - name: Restart dashboard
+      ansible.builtin.systemd_service: {name: ocs-dashboard, state: restarted, daemon_reload: true}
     - name: Update dconf
       ansible.builtin.command: dconf update
       changed_when: true

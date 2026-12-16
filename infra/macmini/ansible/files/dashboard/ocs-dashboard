@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""ocs-dashboard: the cluster wall display on the mastermac (#0).
+
+Serves one page (index.html) and /api/state, a JSON snapshot built from Prometheus on #0:
+every Mac mini's node exporter (up, CPU temperature, load, clock speed, memory, fan,
+network) and Ray's metrics (which nodes joined, CPUs in use, tasks, actors, object store),
+plus the last hour of fleet CPU and temperature. Read-only, stdlib only, localhost only.
+
+    ocs-dashboard                       # http://127.0.0.1:8099
+    OCS_DASHBOARD_PORT=8099 OCS_PROMETHEUS=http://127.0.0.1:9090 OCS_DASHBOARD_CONFIG=/etc/ocs-dashboard.json
+
+The config gives the racks (which Mac mini sits where) and the LAN prefix.
+Managed by Ansible (infra/macmini/ansible/tasks/dashboard.yml).
+"""
+import json
+import os
+import sys
+import threading
+import time
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+PROM = os.environ.get("OCS_PROMETHEUS", "http://127.0.0.1:9090")
+PORT = int(os.environ.get("OCS_DASHBOARD_PORT", "8099"))
+CONFIG = Path(os.environ.get("OCS_DASHBOARD_CONFIG", "/etc/ocs-dashboard.json"))
+STATIC = Path(os.environ.get("OCS_DASHBOARD_STATIC", Path(__file__).resolve().parent))
+
+DEFAULT_CONFIG = {
+    "lan_prefix": "192.168.8",
+    "head": 0,
+    "racks": [[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12], [13, 14, 15, 16, 17, 18],
+              [19, 20, 21, 22, 23, 24], [25, 26, 27, 28, 29, 30]],
+    "throttle_c": 95,
+}
+
+J = 'job="macminis"'
+INSTANT = {
+    "up": f"up{{{J}}}",
+    "temp": f'node_hwmon_temp_celsius{{{J},chip=~"platform_coretemp.*",sensor="temp1"}}',
+    "cpu": f'100 * (1 - avg by (node) (rate(node_cpu_seconds_total{{{J},mode="idle"}}[1m])))',
+    "ghz": f"avg by (node) (node_cpu_scaling_frequency_hertz{{{J}}}) / 1e9",
+    "mem": f"100 * (1 - node_memory_MemAvailable_bytes{{{J}}} / node_memory_MemTotal_bytes{{{J}}})",
+    "fan": f"max by (node) (node_hwmon_fan_rpm{{{J}}})",
+    "rx": f'sum by (node) (rate(node_network_receive_bytes_total{{{J},device=~"en.*|wl.*"}}[1m])) * 8',
+    "tx": f'sum by (node) (rate(node_network_transmit_bytes_total{{{J},device=~"en.*|wl.*"}}[1m])) * 8',
+    "ray_node": "max by (ip) (ray_node_cpu_count)",
+    "ray_cpu_used": 'sum by (NodeAddress) (ray_resources{Name="CPU",State="USED"})',
+    "ray_cpu": 'sum by (State) (ray_resources{Name="CPU"})',
+    "ray_tasks": "sum by (State) (ray_tasks)",
+    "ray_actors": "sum by (State) (ray_gcs_actors_count)",
+    "objstore_used": "sum(ray_object_store_used_memory)",
+    "objstore_total": "sum(ray_resources{Name=\"object_store_memory\"})",
+}
+RANGE = {   # last hour, one point a minute
+    "cpu": f'100 * (1 - avg(rate(node_cpu_seconds_total{{{J},mode="idle"}}[2m])))',
+    "temp_avg": f'avg(node_hwmon_temp_celsius{{{J},chip=~"platform_coretemp.*",sensor="temp1"}})',
+    "temp_max": f'max(node_hwmon_temp_celsius{{{J},chip=~"platform_coretemp.*",sensor="temp1"}})',
+}
+HEAT = f'node_hwmon_temp_celsius{{{J},chip=~"platform_coretemp.*",sensor="temp1"}}'   # per node, 2 min steps
+
+
+def config() -> dict:
+    try:
+        return {**DEFAULT_CONFIG, **json.loads(CONFIG.read_text())}
+    except (OSError, ValueError):
+        return DEFAULT_CONFIG
+
+
+def prom(path: str, params: dict) -> list:
+    url = f"{PROM}/api/v1/{path}?{urllib.parse.urlencode(params)}"
+    with urllib.request.urlopen(url, timeout=5) as r:
+        data = json.load(r)
+    return data["data"]["result"] if data.get("status") == "success" else []
+
+
+def by_label(result: list, label: str) -> dict:
+    out = {}
+    for r in result:
+        try:
+            out[r["metric"].get(label, "")] = float(r["value"][1])
+        except (KeyError, ValueError, IndexError):
+            pass
+    return out
+
+
+def node_of_ip(ip: str, prefix: str) -> int | None:
+    """Wired .10+N or Wi-Fi .50+N back to the Post-it number N."""
+    if not ip.startswith(prefix + "."):
+        return None
+    last = int(ip.rsplit(".", 1)[1])
+    if 10 <= last < 50:
+        return last - 10
+    if 50 <= last < 90:
+        return last - 50
+    return None
+
+
+_history_cache: dict = {"at": 0.0, "value": None}
+_history_lock = threading.Lock()
+
+
+def history() -> dict:
+    """Last hour of fleet CPU and temperature, and the per-node heat strip; cached 60 s."""
+    with _history_lock:
+        if _history_cache["value"] and time.time() - _history_cache["at"] < 60:
+            return _history_cache["value"]
+    end = time.time()
+    start = end - 3600
+    out: dict = {"series": {}, "heat": {}}
+    with ThreadPoolExecutor(4) as pool:
+        futs = {k: pool.submit(prom, "query_range", {"query": q, "start": start, "end": end, "step": 60})
+                for k, q in RANGE.items()}
+        heat = pool.submit(prom, "query_range", {"query": HEAT, "start": start, "end": end, "step": 120})
+        for k, f in futs.items():
+            try:
+                res = f.result()
+                out["series"][k] = [[float(t), float(v)] for t, v in res[0]["values"]] if res else []
+            except Exception:
+                out["series"][k] = []
+        try:
+            for r in heat.result():
+                out["heat"][str(int(r["metric"]["node"]))] = [[float(t), float(v)] for t, v in r["values"]]
+        except Exception:
+            pass
+    out["heat_start"], out["heat_end"], out["heat_step"] = start, end, 120
+    with _history_lock:
+        _history_cache.update(at=time.time(), value=out)
+    return out
+
+
+def state() -> dict:
+    cfg = config()
+    with ThreadPoolExecutor(8) as pool:
+        futs = {k: pool.submit(prom, "query", {"query": q}) for k, q in INSTANT.items()}
+        res = {}
+        for k, f in futs.items():
+            try:
+                res[k] = f.result()
+            except Exception:
+                res[k] = []
+    per = {k: by_label(res[k], "node") for k in ("up", "temp", "cpu", "ghz", "mem", "fan", "rx", "tx")}
+    ray_nodes = {node_of_ip(ip, cfg["lan_prefix"]) for ip in by_label(res["ray_node"], "ip")}
+    ray_used = {node_of_ip(ip, cfg["lan_prefix"]): v for ip, v in by_label(res["ray_cpu_used"], "NodeAddress").items()}
+
+    numbers = [cfg["head"]] + [n for rack in cfg["racks"] for n in rack]
+    nodes = []
+    for n in numbers:
+        key = f"{n:02d}"
+        def get(metric, k=key):
+            v = per[metric].get(k)
+            return None if v is None else round(v, 2)
+        nodes.append({
+            "n": n, "head": n == cfg["head"],
+            "up": per["up"].get(key) == 1.0,
+            "temp": get("temp"), "cpu": get("cpu"), "ghz": get("ghz"), "mem": get("mem"),
+            "fan": get("fan"), "rx": get("rx"), "tx": get("tx"),
+            "ray": n in ray_nodes, "ray_cpu_used": ray_used.get(n, 0.0),
+        })
+
+    ray_cpu = by_label(res["ray_cpu"], "State")
+    tasks = by_label(res["ray_tasks"], "State")
+    actors = by_label(res["ray_actors"], "State")
+    up_nodes = [x for x in nodes if x["up"]]
+    temps = [x["temp"] for x in up_nodes if x["temp"] is not None]
+    cluster = {
+        "total": len(nodes), "up": len(up_nodes),
+        "ray_nodes": len([x for x in nodes if x["ray"]]),
+        "cpus_used": ray_cpu.get("USED", 0.0),
+        "cpus_total": ray_cpu.get("USED", 0.0) + ray_cpu.get("AVAILABLE", 0.0),
+        "tasks_running": tasks.get("RUNNING", 0.0),
+        "tasks_waiting": sum(v for k, v in tasks.items() if k.startswith("PENDING")),
+        "actors_alive": actors.get("Alive", actors.get("ALIVE", 0.0)),
+        "objstore_used": by_label(res["objstore_used"], "").get("", 0.0),
+        "objstore_total": by_label(res["objstore_total"], "").get("", 0.0),
+        "net_rx": sum(x["rx"] or 0 for x in up_nodes), "net_tx": sum(x["tx"] or 0 for x in up_nodes),
+        "temp_max": max(temps) if temps else None,
+        "throttling": len([t for t in temps if t >= cfg["throttle_c"]]),
+        "prometheus": bool(res["up"]),
+    }
+    return {"at": time.time(), "config": {"racks": cfg["racks"], "head": cfg["head"],
+                                         "throttle_c": cfg["throttle_c"]},
+            "cluster": cluster, "nodes": nodes, "history": history()}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):     # quiet: the page polls every few seconds
+        pass
+
+    def send(self, code: int, body: bytes, ctype: str) -> None:
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        path = urllib.parse.urlparse(self.path).path
+        if path == "/api/state":
+            try:
+                self.send(200, json.dumps(state()).encode(), "application/json")
+            except Exception as exc:                  # Prometheus down: say so, the page shows it
+                self.send(503, json.dumps({"error": f"Prometheus didn't answer: {exc}"}).encode(),
+                          "application/json")
+            return
+        if path in ("/", "/index.html"):
+            page = (STATIC / "index.html").read_text()
+            try:      # first snapshot inside the page, so it paints with data at once
+                first = json.dumps(state()).replace("</", "<\\/")
+                page = page.replace("<!--INITIAL-->", f"<script>window.OCS_INITIAL_STATE = {first};</script>", 1)
+            except Exception:
+                pass  # the page fetches /api/state itself and shows the problem
+            self.send(200, page.encode(), "text/html; charset=utf-8")
+            return
+        self.send(404, b"not found", "text/plain")
+
+
+def main() -> int:
+    if "--once" in sys.argv:
+        print(json.dumps(state(), indent=1))
+        return 0
+    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
