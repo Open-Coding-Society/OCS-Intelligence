@@ -59,3 +59,15 @@ See the [grouped kernel timings and CPU agreement](../../evidence/captures/2026-
 ### Resident cache rollback
 
 The [resident cache](../../infra/rig/bonsai/resident.py) tracks physical and logical positions independently and permits rewind within the exact tail. The CUDA harness tests a three-row speculative append, rewinds to retain one row, then retries two rows against the CPU reference.
+
+## Service B kernel comparison
+
+The [trial sources](../../infra/rig/bonsai/trials/) target the December 15 bank3 worker. Work in a private copy under `/opt/ocs-bonsai/trial.XXXXXXXX`. Copy the bank3 release into `trial/` and the tuned reg3 GGML tree into `ggml/`. Point `CUDA_SRC` to the separate original reg3 `src/ggml-cuda` tree and `RUNTIME` to the corresponding Prism runtime libraries. The rig supplies the matching matrix harness, synthetic fixtures and model. The build assumes one immutable model and one visible GPU per process.
+
+```sh
+python3 prepare.py "$CUDA_SRC"
+bash build.sh "$RUNTIME" pt mmq pack rows link
+bash matrix.sh "$RUNTIME" "$UP_WEIGHTS"
+```
+
+The matrix compares 512-row prefill and three-row verification on idle GPU 6. The original weights remain available for fallback. Release the process with its pointer cache before unloading or replacing the model.
