@@ -9,6 +9,7 @@ for unit in "$@"; do
     echo "building $unit"
     case $unit in
         link) "$nv" -shared pt.o mmq.o rows.o pack.o -L"$rt" -lggml-cuda -lggml-base -cudart shared -ldl -o trial/packed.so ;;
+        gqa) "$nv" "${flags[@]}" -shared gqa.cu -L"$rt" -lggml-cuda -lggml-base -ldl -cudart shared -o trial/gqa.so ;;
         pt) "$nv" "${flags[@]}" -Xcompiler=-fvisibility=hidden -c pt.cu -o pt.o ;;
         *) "$nv" "${flags[@]}" -c "$unit.cu" -o "$unit.o";;
     esac

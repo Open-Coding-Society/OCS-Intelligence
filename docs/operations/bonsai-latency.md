@@ -71,3 +71,12 @@ bash matrix.sh "$RUNTIME" "$UP_WEIGHTS"
 ```
 
 The matrix compares 512-row prefill and three-row verification on idle GPU 6. The original weights remain available for fallback. Release the process with its pointer cache before unloading or replacing the model.
+
+### Grouped verification
+
+Build the exact-Q4_0 verification variant from the adjacent [CUDA source](../../infra/rig/bonsai/match_decode.cu) and run the [synthetic reference check](../../infra/rig/bonsai/trials/check.cpp) against the matching GGML tree.
+
+```sh
+python3 adapt.py "$MATCH_DECODE_CU"
+bash build.sh "$RUNTIME" gqa
+```
