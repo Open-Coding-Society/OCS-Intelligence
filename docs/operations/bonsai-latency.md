@@ -28,3 +28,19 @@ See the [worker rollout measurements](../../evidence/captures/2026-12-15-bonsai-
 ## Prefill batch-size benchmark
 
 Run `python3 rowsbench.py "$FIXTURE_DIR"` with the rig's `rowsbench` binary in the current directory and `rt` set to the Prism runtime library directory. Keep the script next to the `trials/` directory so it can check Service B's idle slot before each matrix run. The fixture directory supplies synthetic `up.weights`, `down.weights` and `qkv.weights` files. See the [recorded 256-, 512- and 1,024-row timings](../../evidence/captures/2026-12-15-bonsai-prefill-batches.md).
+
+## Attention Matching experiment
+
+The [chunked fitter](../../infra/rig/bonsai/attention_match.py) implements RMS selection, nonnegative mass fitting with log-bias and regularized value fitting from [Fast KV Compaction via Attention Matching](https://arxiv.org/html/2602.16284v1). Supply post-RoPE KV and reference queries that can attend to the entire chunk. Use the exact solver or a fixed number of projected iterations.
+
+The experiment runs independently of the server. Activation would require layer-wise reference capture across the model, routing cache writes and rollback through the runtime, validating absolute positions and recurrent state, and measuring end-to-end quality on real long prompts. A compressed cache cannot skip the first pass over unseen tokens. Fitting on the request path currently costs too much.
+
+For the offline experiment use Python with NumPy and SciPy. Run from [the experiment directory](../../infra/rig/bonsai/). The private fixture contains 2,048 Q4_0 rows of width 256, a scalar float scale, and separate 6 × 256 × 256 float query files. Do not capture production prompts.
+
+```sh
+python3 verify_match.py
+OPENBLAS_NUM_THREADS=1 python3 evaluate_match.py "$FIXTURE"
+OPENBLAS_NUM_THREADS=1 python3 long_shape.py "$FIXTURE"
+```
+
+See the [held-out query and CPU fitting results](../../evidence/captures/2026-12-15-bonsai-attention-matching.md).
