@@ -167,6 +167,14 @@ def _lanes() -> dict[str, Lane]:
             upstream_url=settings.RIG2_UPSTREAM_URL,
             upstream_key=settings.RIG2_UPSTREAM_API_KEY,
         )
+    if settings.MACMINI_MODEL_ALIAS:
+        built[settings.MACMINI_MODEL_ALIAS] = Lane(
+            settings.MACMINI_MODEL_ALIAS,
+            settings.MACMINI_INFLIGHT,
+            settings.MAX_WAITERS_PER_WORKER,
+            upstream_url=settings.MACMINI_UPSTREAM_URL,
+            upstream_key=settings.MACMINI_UPSTREAM_API_KEY,
+        )
     return built
 
 

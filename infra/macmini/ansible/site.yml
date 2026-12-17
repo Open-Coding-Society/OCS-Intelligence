@@ -6,6 +6,7 @@
 #   ./inventory.py --table                                           # which ones it finds
 #   ... --tags ray_check                                             # just the Ray smoke test
 #   ... --tags ray                                                   # the Ray cluster (head on #0, workers)
+#   ... --tags llm                                                   # the public Mac mini model (workers + #0's front door)
 # Guide: docs/operations/set-up-mac-minis.md
 - name: Mac mini baseline
   hosts: macminis
@@ -64,6 +65,9 @@
       tags: ray
     - ansible.builtin.import_tasks: tasks/llama_cpp.yml
       tags: llama
+    # After llama (binary and firewall): the public model on the workers, the front door on #0.
+    - ansible.builtin.import_tasks: tasks/llm_serve.yml
+      tags: llm
   handlers:
     - name: Reload sysctl
       ansible.builtin.command: sysctl --system
@@ -83,6 +87,10 @@
       ansible.builtin.systemd_service: {name: grafana-server, state: restarted, daemon_reload: true}
     - name: Restart screen lock
       ansible.builtin.systemd_service: {name: ocs-screen-lock, state: restarted, daemon_reload: true}
+    - name: Restart llm
+      ansible.builtin.systemd_service: {name: ocs-llm, state: restarted, daemon_reload: true}
+    - name: Reload llm front door
+      ansible.builtin.systemd_service: {name: nginx, state: reloaded}
     - name: Restart dashboard
       ansible.builtin.systemd_service: {name: ocs-dashboard, state: restarted, daemon_reload: true}
     - name: Update dconf

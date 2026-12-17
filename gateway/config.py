@@ -18,6 +18,13 @@ class Settings:
     ).rstrip("/")
     RIG2_UPSTREAM_API_KEY: str = os.environ.get("RIG2_UPSTREAM_API_KEY", "").strip()
     RIG2_INFLIGHT: int = int(os.environ.get("RIG2_INFLIGHT", "2"))
+    # Optional Mac mini lane: the front door on Mac mini #0 (Nginx over 30 llama-servers), own key.
+    MACMINI_MODEL_ALIAS: str = os.environ.get("MACMINI_MODEL_ALIAS", "")
+    MACMINI_UPSTREAM_URL: str = os.environ.get(
+        "MACMINI_UPSTREAM_URL", "http://100.75.222.204:9000"
+    ).rstrip("/")
+    MACMINI_UPSTREAM_API_KEY: str = os.environ.get("MACMINI_UPSTREAM_API_KEY", "").strip()
+    MACMINI_INFLIGHT: int = int(os.environ.get("MACMINI_INFLIGHT", "30"))
     GROUP_A_INFLIGHT: int = int(os.environ.get("GROUP_A_INFLIGHT", "1"))
     GROUP_B_INFLIGHT: int = int(os.environ.get("GROUP_B_INFLIGHT", "1"))
     MAX_WAITERS_PER_WORKER: int = int(os.environ.get("MAX_WAITERS_PER_WORKER", "4"))
@@ -37,6 +44,8 @@ class Settings:
         }
         if self.RIG2_MODEL_ALIAS:
             credentials["RIG2_UPSTREAM_API_KEY"] = self.RIG2_UPSTREAM_API_KEY
+        if self.MACMINI_MODEL_ALIAS:
+            credentials["MACMINI_UPSTREAM_API_KEY"] = self.MACMINI_UPSTREAM_API_KEY
         for name, value in credentials.items():
             if not value or value.startswith("CHANGE_ME"):
                 raise RuntimeError(f"{name} must contain a service credential")

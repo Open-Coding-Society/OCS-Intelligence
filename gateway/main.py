@@ -40,6 +40,14 @@ async def lifespan(app: FastAPI):
             settings.RIG2_INFLIGHT,
             "set" if settings.RIG2_UPSTREAM_API_KEY else "MISSING",
         )
+    if settings.MACMINI_MODEL_ALIAS:
+        logger.info(
+            "Mac mini lane: upstream=%s model=%s inflight=%d key=%s",
+            settings.MACMINI_UPSTREAM_URL,
+            settings.MACMINI_MODEL_ALIAS,
+            settings.MACMINI_INFLIGHT,
+            "set" if settings.MACMINI_UPSTREAM_API_KEY else "MISSING",
+        )
     yield
     await close_client()
     logger.info("Admission gateway stopped")
@@ -82,9 +90,9 @@ async def healthz():
     return {"status": "ok"}
 
 
-async def _rig2_models() -> list[dict]:
-    """Rig 2's model entries, or [] if Rig 2 is off or not answering."""
-    lane = lanes.get(settings.RIG2_MODEL_ALIAS) if settings.RIG2_MODEL_ALIAS else None
+async def _extra_models(alias: str, name: str) -> list[dict]:
+    """A separately hosted lane's model entries (Rig 2, the Mac minis), or [] if off or not answering."""
+    lane = lanes.get(alias) if alias else None
     if lane is None:
         return []
     try:
@@ -92,17 +100,25 @@ async def _rig2_models() -> list[dict]:
             "/v1/models", lane.upstream_key, base_url=lane.upstream_url
         )
     except Exception:
-        logger.warning("Rig 2 /v1/models failed; listing Rig 1 only")
+        logger.warning("%s /v1/models failed; not listing it", name)
         return []
     if status != 200 or not isinstance(result, dict):
-        logger.warning("Rig 2 /v1/models returned %d; listing Rig 1 only", status)
+        logger.warning("%s /v1/models returned %d; not listing it", name, status)
         return []
     return result.get("data", [])
 
 
+async def _rig2_models() -> list[dict]:
+    return await _extra_models(settings.RIG2_MODEL_ALIAS, "Rig 2")
+
+
+async def _macmini_models() -> list[dict]:
+    return await _extra_models(settings.MACMINI_MODEL_ALIAS, "Mac mini")
+
+
 @app.get("/v1/models", dependencies=[Depends(verify_api_key)])
 async def list_models():
-    """Proxy model list (Rig 1, plus Rig 2 if configured); does not occupy a GPU lane."""
+    """Proxy model list (Rig 1, plus Rig 2 and the Mac minis if configured); occupies no lane."""
     try:
         status, result = await proxy_get("/v1/models", settings.RIG1_UPSTREAM_API_KEY)
     except Exception:
@@ -111,6 +127,7 @@ async def list_models():
     if isinstance(result, dict):
         if status == 200:
             result.setdefault("data", []).extend(await _rig2_models())
+            result["data"].extend(await _macmini_models())
         return JSONResponse(status_code=status, content=result)
     return Response(content=result, status_code=status)
 

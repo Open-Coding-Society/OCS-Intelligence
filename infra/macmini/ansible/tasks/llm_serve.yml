@@ -1,0 +1,180 @@
+# The public Mac mini model (tag llm). Needs tasks/llama_cpp.yml (binary, firewall) first.
+#   workers (#1-#30): ocs-llm, one llama-server each on :{{ ocs_llm_port }}, key-protected; the
+#                     llama firewall lets only the cluster's wired addresses reach it.
+#   #0 (the head):    Nginx on its NetBird IP :{{ ocs_llm_front_port }}, the front door EC2's gateway calls.
+#                     It checks the gateway's key, spreads requests over the workers (least
+#                     connections, skipping a node that fails) and sends the node key on.
+# Keys are made once on #0 (/etc/ocs-llm/, root only) and never put on a command line.
+# Guide: docs/operations/set-up-mac-minis.md#the-public-mac-mini-model
+- name: This node's role and wired address
+  ansible.builtin.set_fact:
+    ocs_llm_is_head: "{{ inventory_hostname == ocs_ray_head_host }}"
+    ocs_llm_node_ip: "{{ ocs_lan_prefix }}.{{ 10 + (inventory_hostname | regex_replace('^ocs-intelligence-macmini-', '') | int) }}"
+
+- name: Key folder
+  ansible.builtin.file: {path: /etc/ocs-llm, state: directory, owner: root, group: root, mode: "0700"}
+
+- name: The head has the node key and the gateway's key (made once, kept)
+  ansible.builtin.shell: |
+    set -e
+    umask 077
+    [ -s /etc/ocs-llm/node.key ] || openssl rand -hex 32 > /etc/ocs-llm/node.key
+    [ -s /etc/ocs-llm/front.key ] || openssl rand -hex 32 > /etc/ocs-llm/front.key
+  args: {creates: /etc/ocs-llm/front.key}
+  no_log: true
+  delegate_to: "{{ ocs_ray_head_host }}"
+  run_once: true
+  vars:
+    ansible_ssh_common_args: -o HostKeyAlias={{ ocs_ray_head_host }} -o UserKnownHostsFile=~/.ssh/known_hosts_ocs_macminis
+
+- name: Read the head's keys
+  ansible.builtin.slurp: {src: "/etc/ocs-llm/{{ item }}.key"}
+  loop: [node, front]
+  register: ocs_llm_keys
+  no_log: true
+  delegate_to: "{{ ocs_ray_head_host }}"
+  run_once: true
+  vars:
+    ansible_ssh_common_args: -o HostKeyAlias={{ ocs_ray_head_host }} -o UserKnownHostsFile=~/.ssh/known_hosts_ocs_macminis
+
+- name: Keys as facts
+  ansible.builtin.set_fact:
+    ocs_llm_node_key: "{{ (ocs_llm_keys.results[0].content | b64decode).strip() }}"
+    ocs_llm_front_key: "{{ (ocs_llm_keys.results[1].content | b64decode).strip() }}"
+  no_log: true
+
+# ---- workers ----
+- name: Worker gets the node key
+  ansible.builtin.copy:
+    content: "{{ ocs_llm_node_key }}\n"
+    dest: /etc/ocs-llm/node.key
+    mode: "0600"
+  no_log: true
+  when: not ocs_llm_is_head
+  notify: Restart llm
+
+- name: Model folder
+  ansible.builtin.file: {path: /srv/ocs-models, state: directory, mode: "0755"}
+  when: not ocs_llm_is_head
+
+- name: Is the model there already, or in the benchmark copy in ~ocs/models?
+  ansible.builtin.stat:
+    path: "{{ item }}/{{ ocs_llm_model_file }}"
+    checksum_algorithm: sha256
+  loop: [/srv/ocs-models, /home/ocs/models]
+  register: ocs_llm_model
+  when: not ocs_llm_is_head
+
+- name: Copy it from ~ocs/models
+  ansible.builtin.copy:
+    src: "/home/ocs/models/{{ ocs_llm_model_file }}"
+    dest: "/srv/ocs-models/{{ ocs_llm_model_file }}"
+    remote_src: true
+    mode: "0644"
+  when:
+    - not ocs_llm_is_head
+    - ocs_llm_model.results[0].stat.checksum | default('') != ocs_llm_model_sha256
+    - ocs_llm_model.results[1].stat.checksum | default('') == ocs_llm_model_sha256
+  notify: Restart llm
+
+- name: Or download it (Hugging Face, checked against its sha256)
+  ansible.builtin.get_url:
+    url: "{{ ocs_llm_model_url }}"
+    dest: "/srv/ocs-models/{{ ocs_llm_model_file }}"
+    checksum: "sha256:{{ ocs_llm_model_sha256 }}"
+    mode: "0644"
+    timeout: 60
+  when:
+    - not ocs_llm_is_head
+    - ocs_llm_model.results[0].stat.checksum | default('') != ocs_llm_model_sha256
+    - ocs_llm_model.results[1].stat.checksum | default('') != ocs_llm_model_sha256
+  notify: Restart llm
+
+- name: The worker's llama-server unit
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/ocs-llm.service
+    mode: "0644"
+    content: |
+      # Managed by Ansible (tasks/llm_serve.yml). The public Mac mini model, behind #0's front door.
+      [Unit]
+      Description=OCS public model {{ ocs_llm_alias }} (llama-server :{{ ocs_llm_port }})
+      Wants=network-online.target
+      After=network-online.target ocs-llama-firewall.service
+      Requires=ocs-llama-firewall.service
+
+      [Service]
+      DynamicUser=yes
+      LoadCredential=key:/etc/ocs-llm/node.key
+      # Thinking off by default: at ~4.6 tok/s a thinking pass would take minutes.
+      # --cache-ram 0 -ctxcp 2: llama-server's default prompt cache filled RAM on 2026-12-16.
+      # -lm dio: read the model into RAM once (these are 5,400 RPM disks).
+      ExecStart=/opt/llama.cpp/current/llama-server -m /srv/ocs-models/{{ ocs_llm_model_file }} \
+        --alias {{ ocs_llm_alias }} --host 0.0.0.0 --port {{ ocs_llm_port }} \
+        --api-key-file ${CREDENTIALS_DIRECTORY}/key \
+        -t {{ ocs_llm_threads }} -np {{ ocs_llm_slots }} -c {{ ocs_llm_ctx }} \
+        --cache-ram 0 -ctxcp 2 -lm dio --reasoning off --no-webui --metrics
+      MemoryMax=12G
+      MemorySwapMax=0
+      Nice=5
+      ProtectSystem=strict
+      ProtectHome=yes
+      PrivateTmp=yes
+      NoNewPrivileges=yes
+      Restart=always
+      RestartSec=10
+
+      [Install]
+      WantedBy=multi-user.target
+  when: not ocs_llm_is_head
+  notify: Restart llm
+
+- name: Worker serves it
+  ansible.builtin.systemd_service: {name: ocs-llm, enabled: true, state: started, daemon_reload: true}
+  when: not ocs_llm_is_head
+
+# ---- the head: front door ----
+- name: Nginx on the head
+  ansible.builtin.apt: {name: nginx, state: present}
+  when: ocs_llm_is_head
+
+- name: Nginx's default site off (it would listen on the shared LAN)
+  ansible.builtin.file: {path: /etc/nginx/sites-enabled/default, state: absent}
+  when: ocs_llm_is_head
+  notify: Reload llm front door
+
+- name: Bind the NetBird IP even before wt0 is up at boot
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/60-ocs-nonlocal-bind.conf
+    content: "# Managed by Ansible (tasks/llm_serve.yml): Nginx listens on the NetBird IP.\nnet.ipv4.ip_nonlocal_bind = 1\n"
+    mode: "0644"
+  when: ocs_llm_is_head
+  notify: Reload sysctl
+
+- name: Apply it now
+  ansible.builtin.command: sysctl -w net.ipv4.ip_nonlocal_bind=1
+  changed_when: false
+  when: ocs_llm_is_head
+
+- name: Front door site
+  ansible.builtin.template:
+    src: ocs-llm-nginx.conf.j2
+    dest: /etc/nginx/sites-available/ocs-llm
+    owner: root
+    group: www-data
+    mode: "0640"
+  when: ocs_llm_is_head
+  notify: Reload llm front door
+
+- name: Front door on
+  ansible.builtin.file: {src: /etc/nginx/sites-available/ocs-llm, dest: /etc/nginx/sites-enabled/ocs-llm, state: link}
+  when: ocs_llm_is_head
+  notify: Reload llm front door
+
+- name: Nginx config is valid
+  ansible.builtin.command: nginx -t
+  changed_when: false
+  when: ocs_llm_is_head
+
+- name: Nginx runs
+  ansible.builtin.systemd_service: {name: nginx, enabled: true, state: started}
+  when: ocs_llm_is_head

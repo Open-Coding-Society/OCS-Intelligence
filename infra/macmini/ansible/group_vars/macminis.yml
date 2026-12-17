@@ -47,6 +47,21 @@ ocs_llama_cpp_sha256: 68014731fa55d175a907b4ece891da0523ac4cc6e323e90bd3d442076c
 # Ports only the cluster's wired addresses may reach (llama-server, ggml-rpc-server).
 ocs_llama_ports: [8080, 8081, 50052, 50053]
 
+# The public Mac mini model (tasks/llm_serve.yml, tag llm): one llama-server per worker
+# (#1-#30), and on #0 an Nginx front door on its NetBird IP that EC2's gateway calls
+# (lane MACMINI_*, model alias below). Picked 2026-12-17 from the scored sweep
+# (evidence/captures/2026-12-17-macmini-model-sweep.md): the best single-node model.
+ocs_llm_alias: "qwen3.5:4b"
+ocs_llm_model_file: Qwen3.5-4B-Q4_K_M.gguf
+ocs_llm_model_sha256: 00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4
+ocs_llm_model_url: https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf
+ocs_llm_port: 8080            # on each worker; ocs-llama-firewall lets only the wired .10-.40 in
+ocs_llm_front_port: 9000      # on #0's NetBird IP; NetBird policy gateway-to-head lets EC2 in
+ocs_llm_threads: 4
+ocs_llm_ctx: 8192
+ocs_llm_workers: "{{ range(1, 31) | list }}"   # behind the front door, by Post-it number
+ocs_llm_slots: 1              # one stream per node: ~4.6 tok/s alone; the gateway caps in-flight at 30
+
 ocs_apt_packages:
   # Wi-Fi (BCM4360 needs the out-of-tree wl driver) and kernel builds
   - dkms
