@@ -43,6 +43,8 @@ The EC2 loopback ports for LiteLLM and PostgreSQL come from the [key service dep
 | Mac mini #0 | `127.0.0.1` | 3000 | Grafana 13: home dashboard *OCS Fleet*, *Node Exporter Full*, Ray's dashboards; anonymous Viewer, `admin` for edits. Since 2026-12-08 | #0 only; `ssh -L 3000:127.0.0.1:3000 ocs@<#0>` |
 | Mac mini #0 | `127.0.0.1` | 8265 | Ray dashboard (`ray-head`, since 2026-12-15; token auth, `~/.ray/auth_token`) | #0 only |
 | Mac mini #0 | `192.168.8.10` (wired) | 6379 | Ray GCS (`ray-head`); the workers and drivers connect here, with the token | OCS LAN; token required |
+| Mac mini #0 | NetBird IP `100.75.222.204` | 9000 | Nginx: the front door for `qwen3.5:4b`, over `ocs-llm` on #1-#30 ([`tasks/llm_serve.yml`](../../infra/macmini/ansible/tasks/llm_serve.yml)). Since 2026-12-17 | EC2 over NetBird (`gateway-to-head`), with the gateway's key; operators and teammates over NetBird. Not the LAN |
+| Mac minis #1-#30 | `0.0.0.0` | 8080 | `ocs-llm` (`llama-server`, `qwen3.5:4b`, key required). Since 2026-12-17 | The cluster's wired addresses `.10`-`.40` only (`ocs-llama-firewall`), so in practice #0's front door |
 | Every Mac mini | wired `.10+N` | Ray's own ports (raylet, object manager, workers; Ray picks them) | Ray worker traffic between nodes | OCS LAN; token required |
 | Every Mac mini | `*` | 9100 | `prometheus-node-exporter` (baseline package) | **Anyone on the OCS LAN**, other class groups included (not firewalled) |
 | Rig 2 | `127.0.0.1` | 8080 | `inferssd-systemd` OpenAI-compatible API (`/v1`, GPU 0) | Rig 2 host and [NetBird SSH tunnels](../guides/netbird-access.md#use-the-rig-2-inferssd-api) |
@@ -60,6 +62,8 @@ The EC2 loopback ports for LiteLLM and PostgreSQL come from the [key service dep
 | Rig 2 | `ocs-llama.service` | [`infra/rig2/ocs-llama.service`](../../infra/rig2/ocs-llama.service) |
 | Rig 2 | `ocs-orchestrator.service` | [`infra/rig2/ocs-orchestrator.service`](../../infra/rig2/ocs-orchestrator.service) |
 | Rig 2 | `ollama.service` | not in repo; disabled by `setup.sh` (it was only used to pull the model) |
+| Mac minis #1-#30 | `ocs-llm.service` | written by [`tasks/llm_serve.yml`](../../infra/macmini/ansible/tasks/llm_serve.yml) |
+| Mac mini #0 | `nginx.service` (site `ocs-llm`), `ocs-dashboard.service` | [`templates/ocs-llm-nginx.conf.j2`](../../infra/macmini/ansible/templates/ocs-llm-nginx.conf.j2), [`files/dashboard/`](../../infra/macmini/ansible/files/dashboard/) |
 
 ## Paths on disk
 

@@ -30,6 +30,7 @@ The table reflects the deployment templates. See [status](../status.md) for whic
 | `inkling2-mini:26b` | A (Rig 1) | 32768 | Inkling 2 Mini UD-IQ4_XS. It can emit `reasoning_content` before `content`; leave enough output tokens for the answer. |
 | `bonsai2.5:27b` | B (Rig 1) | 81920 | Ternary Bonsai 2.5 27B, text only. It can emit `reasoning_content` before `content`. |
 | `qwen3.6:35b-a3b` | Rig 2 | 524288, shared by 2 slots | Mixture-of-experts model on all 9 GPUs of Rig 2. |
+| `qwen3.5:4b` | Mac minis #1-#30 | 8192 per node | Qwen3.5-4B Q4_K_M on CPUs, one request per node, up to 30 at once ([0019](../decisions/0019-mac-mini-model-in-the-public-api.md)). About 5 tok/s per answer, ~12 tok/s prompt processing, so keep prompts short. Thinking is off. |
 
 Worker A’s context is set by its systemd drop-in; other contexts come from `CONTEXT_SIZE` in the [worker env](./configuration.md#workers-rig-etcocs-intelligenceworker-env). Worker B uses its full context for one request at a time. For Rig 2, see [switching the model](../operations/deploy-rig.md#switching-rig-2s-model).
 

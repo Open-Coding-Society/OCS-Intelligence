@@ -11,7 +11,8 @@ How traffic gets from the internet to a GPU in a school building whose network b
 
 ```text
 Internet ──HTTPS──▶ EC2 Nginx (TLS, ai.opencodingsociety.com)
-                     ├─ /v1/*, /healthz ──▶ 127.0.0.1:9100 admission gateway ──NetBird──▶ rig :9000 orchestrator
+                     ├─ /v1/*           ──▶ LiteLLM :4000 ──▶ 127.0.0.1:9100 admission gateway ──NetBird──▶ rig :9000 orchestrator
+                     │                                                              └──NetBird──▶ Mac mini #0 :9000 front door ──LAN──▶ #1-#30 :8080
                      ├─ /cluster/       ──NetBird──▶ Mac mini #0 :8099 cluster dashboard (OCS sign-in, cached 5 s)
                      └─ /               ──▶ 127.0.0.1:3000 Open WebUI on EC2 (OCS sign-in)
 ```

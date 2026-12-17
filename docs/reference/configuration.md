@@ -41,6 +41,10 @@ Template: [`infra/ec2/gateway.env.template`](../../infra/ec2/gateway.env.templat
 | `RIG2_UPSTREAM_URL` | `http://100.75.127.192:9000` | Rig 2 orchestrator |
 | `RIG2_UPSTREAM_API_KEY` | empty | Private credential the gateway sends to Rig 2. Include it in Rig 2's `PUBLIC_API_KEYS` when that lane is enabled. |
 | `RIG2_INFLIGHT` | `2` | Rig 2 lane requests running at once (Rig 2's `PARALLEL`) |
+| `MACMINI_MODEL_ALIAS` | empty | Model name for the Mac mini lane ([0019](../decisions/0019-mac-mini-model-in-the-public-api.md)). Empty means no lane. Live: `qwen3.5:4b` |
+| `MACMINI_UPSTREAM_URL` | `http://100.75.222.204:9000` | The front door on Mac mini #0 (its NetBird IP) |
+| `MACMINI_UPSTREAM_API_KEY` | empty | Private credential the gateway sends to the front door: `/etc/ocs-llm/front.key` on #0 |
+| `MACMINI_INFLIGHT` | `30` | Mac mini lane requests running at once (one per worker) |
 
 The gateway requires distinct, non-placeholder credentials on its enabled hops. See [EC2 deployment](../operations/deploy-ec2.md) for the key service and [key operations](../operations/api-keys.md) for student credentials.
 

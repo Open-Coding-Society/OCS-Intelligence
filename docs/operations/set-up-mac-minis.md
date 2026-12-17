@@ -151,6 +151,22 @@ A laptop can be a driver only with the same Python minor version and Ray version
 
 Restart: `sudo systemctl restart ray-head` on #0 (the workers rejoin within about a minute), or `ray-worker` on one node.
 
+## The public Mac mini model
+
+The cluster serves `qwen3.5:4b` in the public API ([`tasks/llm_serve.yml`](../../infra/macmini/ansible/tasks/llm_serve.yml), tag `llm`, since 2026-12-17, [0019](../decisions/0019-mac-mini-model-in-the-public-api.md)):
+
+- **Workers #1-#30:** systemd unit `ocs-llm`, one `llama-server` each on `:8080`. It runs with one slot, 4 threads, an 8,192-token context and thinking off, under `MemoryMax=12G`. The model loads into RAM at start (about a minute on these disks); `/health` answers 503 until it's in.
+  - The model is `/srv/ocs-models/Qwen3.5-4B-Q4_K_M.gguf`, checked against its sha256. It's copied from the benchmark copy in `~ocs/models` when present, otherwise downloaded from Hugging Face.
+  - The key comes from systemd's `LoadCredential`, never a command line. `ocs-llama-firewall` lets only the wired `.10`-`.40` in.
+- **Front door on #0:** Nginx on #0's NetBird IP `100.75.222.204:9000`, site `/etc/nginx/sites-available/ocs-llm`.
+  - It takes only `/v1/models` and `/v1/chat/completions`, with the gateway's key (`/etc/ocs-llm/front.key`).
+  - It sends each request to the least busy worker with the node key (`/etc/ocs-llm/node.key`).
+  - It retries another worker if one can't be reached or is still loading.
+  - `ip_nonlocal_bind` lets it start before NetBird is up. Nginx's default site is removed, so nothing of it listens on the LAN.
+- **EC2:** the gateway's Mac mini lane (`MACMINI_*`, [configuration](../reference/configuration.md)) allows 30 in flight. LiteLLM lists the model like the others.
+- **Change the model:** set `ocs_llm_*` in [`group_vars/macminis.yml`](../../infra/macmini/ansible/group_vars/macminis.yml) and rerun `--tags llm`. Then change `MACMINI_MODEL_ALIAS` and the `litellm.yaml` entry on EC2 to the new alias.
+- **Check:** from #0, `for n in $(seq 1 30); do curl -s -o /dev/null -w "$n:%{http_code} " http://192.168.8.$((10+n)):8080/health; done`. Then run `scripts/ocs_ai_check.py` from a laptop, which chats with every public model.
+
 ## Run a command on every Mac mini
 
 Ansible does fan-out, from a laptop or from #0 (the control node). For example:

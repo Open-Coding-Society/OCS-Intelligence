@@ -27,6 +27,7 @@ Architecture decision records (ADRs): why we chose X over Y, so nobody has to ar
 | [0016](./0016-wired-gigabit-for-the-mac-mini-cluster.md) | The Mac mini cluster runs over one 48-port gigabit switch, with Wi-Fi as the backup (reverses 0013's Wi-Fi-first) | proposed | 2026-12-03 | no |
 | [0017](./0017-open-webui-sign-in-with-ocs-accounts.md) | Open WebUI signs people in with their OCS account: an Nginx check asks Flask, then passes trusted headers | accepted | 2026-12-08 | no |
 | [0018](./0018-ocs-linked-litellm-keys.md) | Students get their LiteLLM key from their OCS account (pages profile); Open WebUI moves to EC2 and stops issuing keys | accepted | 2026-12-08 | no |
+| [0019](./0019-mac-mini-model-in-the-public-api.md) | The Mac mini cluster serves `qwen3.5:4b` in the public API: one llama-server per worker behind an Nginx front door on #0 | proposed | 2026-12-17 | **yes** (serving plan is the GPU rigs) |
 
 ## Statuses
 

@@ -18,6 +18,11 @@ model_list:
       <<: *admission_gateway
       model: "openai/qwen3.6:35b-a3b"
     model_info: *local_model
+  - model_name: "qwen3.5:4b"
+    litellm_params:
+      <<: *admission_gateway
+      model: "openai/qwen3.5:4b"
+    model_info: *local_model
 
 router_settings:
   num_retries: 0

@@ -58,6 +58,24 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
   - Checked: `/cluster` → 301 `/cluster/`; signed out → 302 to the OCS login with `returnTo=/cluster/` (HTML) or 401 (script); signed in as the test account → page 200 (59 KB), `/cluster/api/state` 200, 31 of 31 up. `/` and `/healthz` unchanged.
   - **Not checked:** how the page looks in a browser without IBM Plex (it falls back to Ubuntu Sans / system-ui); no browser was available here.
 - **Teammates:** guide section [Work on the cluster from home](../docs/guides/netbird-access.md#work-on-the-cluster-from-home-teammates). Invites by email with auto-group `ocs-team`; no setup key shared. Nobody invited yet (no emails given).
+- **Mac mini model in the public API** ([0019](../docs/decisions/0019-mac-mini-model-in-the-public-api.md), proposed). The model came from the [scored sweep](./captures/2026-12-17-macmini-model-sweep.md): **Qwen3.5-4B** (`qwen3.5:4b`), the best single-node model (78% HE+). Pairs are 2-3× slower per stream and depend on RPC.
+  - **Model file:** already on all 30 workers from the benchmark (`~ocs/models`). sha256 identical on all 30 and equal to Hugging Face's `X-Linked-Etag` (`00fe7986…ef11a4`). Copied to `/srv/ocs-models`.
+  - **Tag `llm`** ([`tasks/llm_serve.yml`](../infra/macmini/ansible/tasks/llm_serve.yml)):
+    - On the workers, `ocs-llm`: llama-server, 1 slot, 4 threads, `-c 8192`, `--cache-ram 0 -ctxcp 2 -lm dio`, `--reasoning off`, `MemoryMax=12G`, key via `LoadCredential`.
+    - On #0, Nginx on `100.75.222.204:9000`: the gateway's key in, the node key out, least connections, and a retry on connect errors or 503.
+    - Keys are made once on #0 in `/etc/ocs-llm/`.
+  - **First run:** `nginx -t` failed with "could not build map_hash": the key line is longer than the 64-byte bucket. Fixed with `map_hash_bucket_size 128`.
+  - **Rollout:** #0 and #1 first, then `-f 30` on all: `failed=0`, `unreachable=0`. About a minute later all 30 `/health` returned 200. The front door refused a request without the key (401), and a direct completion returned `print(s[::-1])` at 11.2 tok/s prompt and 5.0 tok/s generation.
+  - **EC2** (backups `*.bak-20261217T192244Z` / `litellm.yaml.bak-macmini-20261217T192244Z`):
+    - The live gateway code matched the repo (sha256), so the new `config.py`, `lanes.py` and `main.py` went in as they are.
+    - `gateway.env` got `MACMINI_*`. The key went from #0 to EC2 without being printed; the session log was checked and doesn't contain it.
+    - `ocs-gateway` restarted ("Mac mini lane: … inflight=30 key=set"), then `ocs-key-service`.
+  - **Live `litellm.yaml` drifted from the repo before this change:**
+    - Rig 2's model there is `qwen4:35b-a3b`, from a 2026-12-15 change ([audit](./captures/2026-12-16-qwen4-rig2-audit.html)), not `qwen3.6:35b-a3b`.
+    - The repo's per-user tracking settings (`user_header_mappings`, `disable_end_user_cost_tracking: false`) aren't live.
+    - Only the `qwen3.5:4b` entry was added to the live file. The rest was left as found, to be settled separately.
+  - **Checked end to end:** `scripts/ocs_ai_check.py`, all passed. Open WebUI and the public `/v1/models` list `inkling2-mini:26b, bonsai2.5:27b, qwen4:35b-a3b, qwen3.5:4b`, and a chat to each returns 200. A public streaming request to `qwen3.5:4b` gave its first token in 2.2 s and 52 chunks in 12.9 s.
+  - **Not done:** load test through the public path. #0 is a single point of failure (dashboard, LAN route, front door). No Prometheus scrape of `ocs-llm --metrics` yet.
 
 #### 2026-12-14: Mac minis on the GS348 switch; wired is now the main link (decision 0016)
 - **Wiring (team):** every Mac mini (#0-#28) is cabled into the NETGEAR GS348, with one cable to the router.

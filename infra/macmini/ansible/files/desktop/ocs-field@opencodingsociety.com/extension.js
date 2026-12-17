@@ -1,6 +1,6 @@
 // OCS field: the mastermac's (#0) desktop background. A quiet grid of dots over the plain
 // wallpaper; around the mouse they brighten and grow, under a soft warm glow, and settle back
-// about 1.5 s after the mouse stops. It draws in the desktop's background layer (below every
+// about 1.5 s after the mouse stops. It draws just above the desktop background (below every
 // window). The lock screen covers it (the lock screen shows the cluster dashboard).
 //
 // Cost (#0, Haswell iGPU, 2026-12-17): the first version made ~1,100 styled widgets and rebuilt
@@ -28,8 +28,11 @@ const AWAKE_US = 1_500_000;  // stay lit this long after the mouse stops
 
 export default class OcsFieldExtension extends Extension {
     enable() {
+        // Just above the desktop's background group, not inside it: still below every window,
+        // but blur-my-shell's static panel/dock blur (made from the background group) doesn't
+        // see the dots, so it isn't recomputed whenever they change.
         this._layer = new St.Widget({reactive: false});
-        Main.layoutManager._backgroundGroup.add_child(this._layer);
+        global.window_group.insert_child_above(this._layer, Main.layoutManager._backgroundGroup);
         this._grids = [];
         this._glow = new St.Widget({style_class: 'ocs-field-glow', width: GLOW, height: GLOW, opacity: 0, reactive: false});
         this._pool = [];
@@ -154,8 +157,10 @@ export default class OcsFieldExtension extends Extension {
             this._pool[i].visible = false;
         const glowTarget = awake ? 255 : 0, g = this._glow.opacity;
         if (g !== glowTarget) {
-            const next = g + (glowTarget - g) * (glowTarget > g ? 0.3 : 0.06);
-            this._glow.opacity = Math.abs(next - glowTarget) < 2 ? glowTarget : Math.round(next);
+            // Ease toward the target, but always by at least 1: rounding a small eased step
+            // back to the same value stalled the fade-out near 8 and kept this at 60 fps forever.
+            const step = Math.max(1, Math.round(Math.abs(glowTarget - g) * (glowTarget > g ? 0.3 : 0.06)));
+            this._glow.opacity = glowTarget > g ? Math.min(glowTarget, g + step) : Math.max(glowTarget, g - step);
             moving = true;
         }
         return moving || awake;
