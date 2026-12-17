@@ -9,6 +9,7 @@ upstream ocs_llm_workers {
     keepalive 16;
 }
 
+map_hash_bucket_size 128;   # the key line is longer than the default 64-byte bucket
 map $http_authorization $ocs_llm_caller_ok {
     "Bearer {{ ocs_llm_front_key }}" 1;
     default 0;

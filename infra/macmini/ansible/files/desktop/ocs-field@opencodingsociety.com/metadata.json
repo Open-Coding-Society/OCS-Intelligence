@@ -2,8 +2,13 @@
   "uuid": "ocs-field@opencodingsociety.com",
   "name": "OCS field",
   "description": "The mastermac's desktop background: a quiet dot field that lights up around the mouse. Managed by Ansible (infra/macmini/ansible/files/desktop/).",
-  "shell-version": ["50"],
-  "session-modes": ["user"],
+  "shell-version": [
+    "50"
+  ],
+  "session-modes": [
+    "user",
+    "unlock-dialog"
+  ],
   "url": "https://github.com/Open-Coding-Society/OCS-Intelligence",
-  "version": 1
+  "version": 2
 }
