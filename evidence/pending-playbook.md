@@ -146,6 +146,21 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 
   Each model writes solutions to all 542 HumanEval+ and MBPP+ problems. They are saved and scored later in a sandbox, so no model-written code runs on the cluster. Servers run under `systemd-run` with `MemoryMax` and no swap.
 - **Research report** (four tracks plus today's measurements): kept outside the public repo at `~/CSH/research/reports/Ray on old Mac minis.md`; its "apply now" settings are not applied yet (to check against Ray 2.60's code first).
+- **Overnight, first results** (`~ocs/jobs-2026-12-16/run.log`, `overnight-summary.jsonl`). All runs used the 542 HumanEval+ and MBPP+ problems, with 2 slots per endpoint; scoring comes later.
+
+  | Model | Setup | Done | Errors | Time | Cluster tok/s |
+  |---|---|---|---|---|---|
+  | Qwen3.5-2B Q4_0 | 30 nodes | 542/542 | 0 | 8.9 min | 277 |
+  | Qwen3.5-4B Q4_K_M | 30 nodes | 542/542 | 0 | 18.9 min | 118 |
+  | LFM2.5-8B-A1B Q4_0 | 30 nodes | 542/542 | 0 | 16.2 min | 358 |
+  | Gemma 4 E2B Q4_0 | 30 nodes | 542/542 | 0 | 19.7 min | 267 |
+  | Qwen3.6-35B-A3B IQ4_NL | 15 RPC pairs | 486/542 | many | about 30 min, then failed | 46 |
+  | gemma-4-26B-A4B IQ4_NL | 15 RPC pairs | 542/542 | 0 | 80.9 min | 45 |
+
+- **35B-A3B pairs OOM-killed.** Between 18:05 and about 18:15 every pair host's `llama-server` grew to the 13.5 GB `MemoryMax` and was killed by the kernel (`oom-kill`; on #1 the peak was 13.1 GB at 40 min). The cap worked as intended: nodes were killed, not frozen.
+  - Cause: llama-server keeps a prompt cache of up to 8 GB by default (`--cache-ram 8192`) and up to 32 context checkpoints per slot (`-ctxcp`). Unrelated batch prompts never reuse either.
+  - Fix: every server now runs with `--cache-ram 0 -ctxcp 2`.
+  - Phase D (27B) was restarted with the fix, followed by a rerun of the 35B-A3B (the 56 problems left, then the load soak) and Flash-Next (`overnight2.py`, from 21:13).
 
 #### 2026-12-10: Inkling 2 Mini Worker A cutover
 
