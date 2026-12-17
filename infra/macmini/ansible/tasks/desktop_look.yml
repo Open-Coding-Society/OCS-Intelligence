@@ -63,15 +63,25 @@
   ansible.builtin.file: {path: "{{ item }}", state: directory, mode: "0755"}
   loop: [/usr/share/backgrounds/ocs, /usr/local/share/applications]
 
+- name: Desktop background (plain; the OCS field extension draws on it)
+  ansible.builtin.copy: {src: desktop/ocs-desktop.svg, dest: /usr/share/backgrounds/ocs/ocs-desktop.svg, mode: "0644"}
+
+- name: OCS field extension (ours, in the repo; reacts to the mouse on the desktop)
+  ansible.builtin.copy:
+    src: "desktop/ocs-field@opencodingsociety.com/"
+    dest: /usr/share/gnome-shell/extensions/ocs-field@opencodingsociety.com/
+    mode: "0644"
+    directory_mode: "0755"
+
 - name: Static wallpaper (ocs-wallpaper --static; the live one starts from it)
   ansible.builtin.copy:
     src: desktop/ocs-cluster-wallpaper.svg
     dest: /usr/share/backgrounds/ocs/ocs-cluster-wallpaper.svg
     mode: "0644"
 
-- name: Cluster commands (ocs-fleet, ocs-cockpit, ocs-wallpaper)
+- name: Cluster commands (ocs-fleet, ocs-cockpit, ocs-wallpaper, ocs-lockscreen-render)
   ansible.builtin.copy: {src: "desktop/{{ item }}", dest: "/usr/local/bin/{{ item }}", mode: "0755"}
-  loop: [ocs-fleet, ocs-cockpit, ocs-wallpaper]
+  loop: [ocs-fleet, ocs-cockpit, ocs-wallpaper, ocs-lockscreen-render]
 
 - name: App launchers (OCS Cockpit, Ray Dashboard, Grafana)
   ansible.builtin.copy: {src: "desktop/{{ item }}", dest: "/usr/local/share/applications/{{ item }}", mode: "0644"}
@@ -81,7 +91,7 @@
 - name: Config folders
   become_user: "{{ ocs_desktop_user }}"
   ansible.builtin.file: {path: "~/.config/{{ item }}", state: directory, mode: "0755"}
-  loop: [ghostty, fastfetch, tmux, btop, btop/themes, autostart, systemd/user/timers.target.wants]
+  loop: [ghostty, fastfetch, tmux, btop, btop/themes, autostart, systemd/user/timers.target.wants, systemd/user/default.target.wants]
 
 - name: Config files (Ghostty, starship, fastfetch, tmux, btop theme, shell)
   become_user: "{{ ocs_desktop_user }}"
@@ -160,7 +170,7 @@
 - name: User service and timer (live wallpaper every 30 s)
   become_user: "{{ ocs_desktop_user }}"
   ansible.builtin.copy: {src: "desktop/{{ item }}", dest: "~/.config/systemd/user/{{ item }}", mode: "0644"}
-  loop: [ocs-wallpaper.service, ocs-wallpaper.timer]
+  loop: [ocs-wallpaper.service, ocs-wallpaper.timer, ocs-lockscreen-render.service]
   register: user_units
 
 - name: Timers enabled (they start with ocs's user session)
@@ -171,15 +181,22 @@
     state: link
   loop: [ocs-wallpaper]
 
+- name: Lock-screen renderer enabled (starts with ocs's user session)
+  become_user: "{{ ocs_desktop_user }}"
+  ansible.builtin.file:
+    src: ../ocs-lockscreen-render.service
+    dest: ~/.config/systemd/user/default.target.wants/ocs-lockscreen-render.service
+    state: link
+
 - name: Timers running now, if ocs is logged in
   become_user: "{{ ocs_desktop_user }}"
   ansible.builtin.shell: |
     export XDG_RUNTIME_DIR=/run/user/$(id -u)
     [ -S "$XDG_RUNTIME_DIR/bus" ] || exit 0
     systemctl --user daemon-reload
-    for t in ocs-wallpaper; do
-      systemctl --user is-active --quiet $t.timer && [ "{{ user_units.changed }}" = False ] && continue
-      systemctl --user restart $t.timer && echo "started $t"
+    for u in ocs-wallpaper.timer ocs-lockscreen-render.service; do
+      systemctl --user is-active --quiet $u && [ "{{ user_units.changed }}" = False ] && continue
+      systemctl --user restart $u && echo "started $u"
     done
   register: user_timers
   changed_when: "'started' in user_timers.stdout"

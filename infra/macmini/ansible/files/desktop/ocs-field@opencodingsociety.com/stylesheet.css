@@ -1,0 +1,11 @@
+/* OCS field (Catppuccin Mocha). Managed by Ansible. */
+.ocs-field-dot {
+  background-color: #cdd6f4;
+  border-radius: 99px;
+}
+.ocs-field-glow {
+  border-radius: 999px;
+  background-gradient-direction: radial;
+  background-gradient-start: rgba(250, 179, 135, 0.16);
+  background-gradient-end: rgba(250, 179, 135, 0);
+}

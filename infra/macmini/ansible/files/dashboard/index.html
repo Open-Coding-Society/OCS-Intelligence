@@ -394,7 +394,7 @@ async function refresh(initial) {
   }
   $("updated").textContent = "Updated " + new Date(s.at * 1000).toTimeString().slice(0, 8) + " from Prometheus on #0, every 5 seconds";
   const upd = $("wp-updated");
-  if (upd) upd.textContent = "As of " + new Date(s.at * 1000).toTimeString().slice(0, 5) + ", redrawn every 30 seconds";
+  if (upd) upd.textContent = "As of " + new Date(s.at * 1000).toTimeString().slice(0, 5) + ", live every 5 seconds";
 }
 /* Wallpaper view: same parts, rearranged around GNOME's clock, top bar and dock. */
 if (new URLSearchParams(location.search).has("wallpaper")) {

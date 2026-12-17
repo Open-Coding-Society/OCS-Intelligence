@@ -4,8 +4,11 @@
     "outbound-only": {
       "description": "Operator machines. They can reach the servers; nothing can reach them. Add new operators in the dashboard.",
       "peers": [
-        "Yash WSL",
-        "adi-dell"
+        "adi-dell",
+        "adi-mac",
+        "Adis-MacBook-Pro.local",
+        "Nikhils-Mac",
+        "Yash WSL"
       ]
     },
     "ocs-gateway": {
@@ -24,6 +27,20 @@
     "ocs-macminis": {
       "description": "The Mac minis. They join with a setup key that adds them here, so membership isn't listed (peers: null).",
       "peers": null
+    },
+    "ocs-head": {
+      "description": "The cluster head, Mac mini #0 (mastermac). EC2 reaches its dashboard (8099) and the Mac mini LLM front door (9000) here; it is also the routing peer for the OCS LAN.",
+      "peers": [
+        "ocs-intelligence-macmini-0"
+      ]
+    },
+    "ocs-team": {
+      "description": "Teammates' laptops: the Mac minis and the OCS LAN, not EC2 or the GPU rigs. Added in the dashboard, so membership isn't listed (peers: null).",
+      "peers": null
+    },
+    "ocs-lan": {
+      "description": "Network resource group: the OCS LAN 192.168.8.0/24 (network ocs-lan), routed by #0. Holds a resource, no peers.",
+      "peers": []
     }
   },
   "policies": [
@@ -68,6 +85,71 @@
       "protocol": "all",
       "ports": null,
       "bidirectional": false
+    },
+    {
+      "name": "gateway-to-head",
+      "description": "EC2 -> #0: the cluster dashboard (8099, served at ai.opencodingsociety.com/cluster/) and the Mac mini LLM front door (9000)",
+      "sources": [
+        "ocs-gateway"
+      ],
+      "destinations": [
+        "ocs-head"
+      ],
+      "protocol": "tcp",
+      "ports": [
+        "8099",
+        "9000"
+      ],
+      "bidirectional": false
+    },
+    {
+      "name": "team-to-macminis",
+      "description": "Teammates' laptops -> Mac minis, any port. Replies come back; the Mac minis can't open connections to the laptops",
+      "sources": [
+        "ocs-team"
+      ],
+      "destinations": [
+        "ocs-macminis"
+      ],
+      "protocol": "all",
+      "ports": null,
+      "bidirectional": false
+    },
+    {
+      "name": "people-to-lan",
+      "description": "Operators and teammates -> the OCS LAN 192.168.8.0/24 through #0 (router admin page, switch, every LAN address)",
+      "sources": [
+        "outbound-only",
+        "ocs-team"
+      ],
+      "destinations": [
+        "ocs-lan"
+      ],
+      "protocol": "all",
+      "ports": null,
+      "bidirectional": false
+    }
+  ],
+  "networks": [
+    {
+      "name": "ocs-lan",
+      "description": "The OCS LAN behind the Flint router (192.168.8.0/24), reachable from anywhere over NetBird through #0",
+      "resources": [
+        {
+          "name": "ocs-lan-subnet",
+          "address": "192.168.8.0/24",
+          "groups": [
+            "ocs-lan"
+          ]
+        }
+      ],
+      "routers": [
+        {
+          "peer": "ocs-intelligence-macmini-0",
+          "masquerade": true,
+          "metric": 9999
+        }
+      ]
     }
   ]
 }

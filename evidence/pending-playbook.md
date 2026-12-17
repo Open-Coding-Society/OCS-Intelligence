@@ -44,6 +44,21 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
 
 ### Networking and access
 
+#### 2026-12-17: the cluster reachable from outside the school network
+- **Asked (team):** "i want the network to be accessible externally like not just on the school network". They chose all four parts: the dashboard on a URL, the whole OCS LAN over NetBird, more people on NetBird, and the Mac mini LLM in the public API. Then: dashboard behind the OCS sign-in; teammates get Mac minis + LAN only; the LLM model to be picked from the scored evals.
+- **Already true before:** operator laptops in `outbound-only` reached every Mac mini on any port over NetBird. The gap was everything that isn't a NetBird peer (router, LAN addresses), people without NetBird, and EC2 (no policy to any Mac mini).
+- **Dashboard on #0's NetBird IP** (tag `dashboard`, `ocs_dashboard_netbird: true` in #0's host_vars): `ocs-dashboard` listens on `127.0.0.1` and `100.75.222.204` (a systemd drop-in; `IP_FREEBIND` so it starts before `wt0` is up), never `0.0.0.0`, because the LAN is shared. The page's `fetch("/api/state")` became relative so it works under a path. Checked: 200 from a laptop over NetBird; refused on `192.168.8.10:8099` from #0 itself.
+- **NetBird** (`acl.json`, `apply.py apply`, then `check`: matches):
+  - Groups: `ocs-head` (#0 only), `ocs-team` (teammates, added in the dashboard), `ocs-lan` (a resource group: `192.168.8.0/24`).
+  - Network `ocs-lan`: resource `ocs-lan-subnet` `192.168.8.0/24`, routing peer #0, masquerade on.
+  - Policies: `gateway-to-head` (EC2 → #0 TCP 8099, 9000), `team-to-macminis` (ocs-team → Mac minis, all), `people-to-lan` (outbound-only + ocs-team → ocs-lan).
+  - `apply.py` learned networks (check + create). acl.json's `outbound-only` list now matches the live group: it already had Adi's and Nikhil's Macs (`Adis-MacBook-Pro.local`, `adi-mac`, `Nikhils-Mac`), added in the dashboard earlier. They keep full operator access.
+  - Checked from the laptop off the LAN: `netbird networks ls` shows `192.168.8.0/24` selected; router ping ~10 ms, its admin page 200, `ssh ocs@192.168.8.13` → `ocs-intelligence-macmini-3`.
+- **EC2 Nginx** (`llm-relay`; backup `llm-relay.bak.20261217T190733Z`): `/cluster/` → `http://100.75.222.204:8099/`, behind the same `auth_request` as Open WebUI, with its own login redirect back to `/cluster/`. GET only, request headers not passed on (the OCS cookie stays on EC2), cached 5 s with `proxy_cache_lock` (`/etc/nginx/conf.d/ocs-cluster-cache.conf`, cache in `/var/cache/nginx/ocs-cluster`). `nginx -t` ok, reloaded.
+  - Checked: `/cluster` → 301 `/cluster/`; signed out → 302 to the OCS login with `returnTo=/cluster/` (HTML) or 401 (script); signed in as the test account → page 200 (59 KB), `/cluster/api/state` 200, 31 of 31 up. `/` and `/healthz` unchanged.
+  - **Not checked:** how the page looks in a browser without IBM Plex (it falls back to Ubuntu Sans / system-ui); no browser was available here.
+- **Teammates:** guide section [Work on the cluster from home](../docs/guides/netbird-access.md#work-on-the-cluster-from-home-teammates). Invites by email with auto-group `ocs-team`; no setup key shared. Nobody invited yet (no emails given).
+
 #### 2026-12-14: Mac minis on the GS348 switch; wired is now the main link (decision 0016)
 - **Wiring (team):** every Mac mini (#0-#28) is cabled into the NETGEAR GS348, with one cable to the router.
 - **Link check, all 29:** each wired port came up at **1000 Mb/s full duplex**, with zero receive/transmit/CRC errors. Every Mac mini was still on its reservation (wired `.10+N`, Wi-Fi `.50+N`).

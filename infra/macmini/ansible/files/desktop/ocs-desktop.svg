@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <!-- The mastermac's (#0) desktop background: plain Catppuccin Mocha, a soft light in the middle.
+       The OCS field extension draws the dot grid on top. Managed by Ansible (files/desktop/). -->
+  <defs>
+    <radialGradient id="g" cx="0.5" cy="0.46" r="0.72">
+      <stop offset="0" stop-color="#1e1e2e"/>
+      <stop offset="0.6" stop-color="#181825"/>
+      <stop offset="1" stop-color="#11111b"/>
+    </radialGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#g)"/>
+</svg>

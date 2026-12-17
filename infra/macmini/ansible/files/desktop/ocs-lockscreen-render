@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""ocs-lockscreen-render: keep the mastermac's (#0) lock-screen background a live picture of the
+cluster dashboard.
+
+One headless Firefox stays open on the dashboard's wallpaper view
+(http://127.0.0.1:8099/?wallpaper, which updates itself every 5 s). Every INTERVAL seconds this
+asks it for a screenshot over WebDriver BiDi and swaps the PNG into
+~/.local/share/ocs/cluster-wallpaper.png, which GNOME's lock screen shows (it repaints when the
+file is replaced). A screenshot from the open page takes ~0.05-0.15 s; launching Firefox for
+each one took ~8 s, which is why the 30 s redraw of 2026-12-16 was replaced (2026-12-17).
+
+Any error ends the process; systemd restarts it (ocs-lockscreen-render.service). If it stays
+down, ocs-wallpaper sees the PNG go stale and draws the ring map into it instead.
+Stdlib only: a minimal WebSocket client for BiDi's JSON messages.
+Managed by Ansible (infra/macmini/ansible/tasks/desktop_look.yml).
+"""
+import base64
+import json
+import os
+import socket
+import struct
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+URL = os.environ.get("OCS_LOCKSCREEN_URL", "http://127.0.0.1:8099/?wallpaper")
+INTERVAL = float(os.environ.get("OCS_LOCKSCREEN_INTERVAL", "5"))
+PORT = int(os.environ.get("OCS_LOCKSCREEN_PORT", "9333"))
+WIDTH, HEIGHT = 1920, 1080
+RELOAD_EVERY = 1800          # reload the page every 30 min, against slow leaks in a long-lived tab
+OUT = Path.home() / ".local/share/ocs/cluster-wallpaper.png"
+FIREFOX_DIR = Path.home() / "snap/firefox/common/ocs-wallpaper"   # the Firefox snap can write here
+
+
+def log(msg: str) -> None:
+    print(msg, flush=True)
+
+
+class BiDi:
+    """Just enough WebSocket (RFC 6455, client side) to send and receive BiDi JSON messages."""
+
+    def __init__(self, port: int):
+        self.s = socket.create_connection(("127.0.0.1", port), timeout=30)
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.s.sendall((f"GET /session HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\n"
+                        f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+        resp = b""
+        while b"\r\n\r\n" not in resp:
+            chunk = self.s.recv(4096)
+            if not chunk:
+                raise ConnectionError("closed during handshake")
+            resp += chunk
+        head, self.buf = resp.split(b"\r\n\r\n", 1)
+        if b" 101 " not in head.split(b"\r\n")[0]:
+            raise ConnectionError(head.split(b"\r\n")[0].decode(errors="replace"))
+        self.next_id = 0
+
+    def _send(self, obj: dict) -> None:
+        data = json.dumps(obj).encode()
+        n = len(data)
+        if n < 126:
+            hdr = bytes([0x81, 0x80 | n])
+        elif n < 65536:
+            hdr = bytes([0x81, 0x80 | 126]) + struct.pack(">H", n)
+        else:
+            hdr = bytes([0x81, 0x80 | 127]) + struct.pack(">Q", n)
+        mask = os.urandom(4)
+        self.s.sendall(hdr + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
+
+    def _need(self, n: int) -> None:
+        while len(self.buf) < n:
+            chunk = self.s.recv(1 << 20)
+            if not chunk:
+                raise ConnectionError("closed")
+            self.buf += chunk
+
+    def _recv(self) -> bytes:
+        while True:
+            self._need(2)
+            op, ln, off = self.buf[0] & 0x0F, self.buf[1] & 0x7F, 2
+            if ln == 126:
+                self._need(4)
+                ln, off = struct.unpack(">H", self.buf[2:4])[0], 4
+            elif ln == 127:
+                self._need(10)
+                ln, off = struct.unpack(">Q", self.buf[2:10])[0], 10
+            self._need(off + ln)
+            payload, self.buf = self.buf[off:off + ln], self.buf[off + ln:]
+            if op == 0x8:
+                raise ConnectionError("server closed the session")
+            if op in (0x1, 0x2):          # text (BiDi messages are never fragmented in practice)
+                return payload
+
+    def call(self, method: str, params: dict) -> dict:
+        self.next_id += 1
+        self._send({"id": self.next_id, "method": method, "params": params})
+        while True:
+            msg = json.loads(self._recv())
+            if msg.get("id") == self.next_id:
+                if msg.get("type") == "error":
+                    raise RuntimeError(f"{method}: {msg.get('error')}: {msg.get('message')}")
+                return msg.get("result", {})
+
+
+def wait_for_port(port: int, timeout: float) -> None:
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            socket.create_connection(("127.0.0.1", port), 1).close()
+            return
+        except OSError:
+            time.sleep(0.5)
+    raise TimeoutError(f"Firefox didn't open port {port} within {timeout:.0f} s")
+
+
+def main() -> int:
+    profile = FIREFOX_DIR / "profile"
+    profile.mkdir(parents=True, exist_ok=True)
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    ff = subprocess.Popen(["firefox", "--headless", "--no-remote", "--profile", str(profile),
+                           f"--remote-debugging-port={PORT}", "about:blank"],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        wait_for_port(PORT, 90)
+        b = BiDi(PORT)
+        b.call("session.new", {"capabilities": {}})
+        ctx = b.call("browsingContext.getTree", {})["contexts"][0]["context"]
+        b.call("browsingContext.setViewport", {"context": ctx, "viewport": {"width": WIDTH, "height": HEIGHT}})
+        b.call("browsingContext.navigate", {"context": ctx, "url": URL, "wait": "complete"})
+        log(f"rendering {URL} every {INTERVAL:g} s into {OUT}")
+        loaded = time.monotonic()
+        tmp = OUT.with_suffix(".render.png")
+        while ff.poll() is None:
+            start = time.monotonic()
+            if start - loaded > RELOAD_EVERY:
+                b.call("browsingContext.reload", {"context": ctx, "wait": "complete"})
+                loaded = start
+            png = base64.b64decode(b.call("browsingContext.captureScreenshot", {"context": ctx})["data"])
+            if len(png) > 20_000:                  # a blank page is tiny: keep the last good picture
+                tmp.write_bytes(png)
+                os.replace(tmp, OUT)               # GNOME's file monitor sees the swap and repaints
+            time.sleep(max(0.5, INTERVAL - (time.monotonic() - start)))
+        log("Firefox exited")
+        return 1
+    finally:
+        if ff.poll() is None:
+            ff.terminate()
+            try:
+                ff.wait(10)
+            except subprocess.TimeoutExpired:
+                ff.kill()
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as exc:                       # systemd restarts us
+        log(f"stopping: {exc}")
+        sys.exit(1)

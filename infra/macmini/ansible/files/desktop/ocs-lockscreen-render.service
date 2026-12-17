@@ -1,0 +1,14 @@
+# Keep #0's lock-screen background a live picture of the cluster dashboard (ocs-lockscreen-render:
+# one headless Firefox, a screenshot every 5 s). Managed by Ansible (tasks/desktop_look.yml).
+[Unit]
+Description=OCS lock screen: live cluster dashboard picture every 5 s
+
+[Service]
+ExecStart=/usr/local/bin/ocs-lockscreen-render
+Environment=OCS_LOCKSCREEN_INTERVAL=5
+Restart=always
+RestartSec=10
+Nice=10
+
+[Install]
+WantedBy=default.target

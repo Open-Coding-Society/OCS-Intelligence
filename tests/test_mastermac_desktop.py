@@ -74,7 +74,7 @@ def test_every_file_the_task_copies_exists():
             elif isinstance(item, str) and "desktop/{{ item }}" in str(copy.get("src", "")):
                 srcs.add(f"desktop/{item}")
     assert srcs, "found no copied files"
-    missing = [s for s in sorted(srcs) if not (FILES / s).is_file()]
+    missing = [s for s in sorted(srcs) if not ((FILES / s).is_file() or (s.endswith("/") and (FILES / s).is_dir()))]
     assert not missing
 
 
@@ -84,7 +84,9 @@ def test_look_settings_enable_exactly_the_pinned_extensions():
     cp.read_string((DESKTOP / "look.dconf").read_text())
     enabled = set(re.findall(r"'([^']+)'", cp["org/gnome/shell"]["enabled-extensions"]))
     pinned = {e["uuid"] for e in host_vars()["ocs_desktop_extensions"]}
-    assert enabled == pinned
+    ours = {p.name for p in DESKTOP.glob("*@opencodingsociety.com")}   # kept as source in the repo
+    assert ours == {"ocs-field@opencodingsociety.com"}
+    assert enabled == pinned | ours
     assert "ocs-cockpit.desktop" in cp["org/gnome/shell"]["favorite-apps"]
 
 

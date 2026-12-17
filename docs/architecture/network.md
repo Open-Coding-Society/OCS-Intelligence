@@ -12,13 +12,17 @@ How traffic gets from the internet to a GPU in a school building whose network b
 ```text
 Internet ──HTTPS──▶ EC2 Nginx (TLS, ai.opencodingsociety.com)
                      ├─ /v1/*, /healthz ──▶ 127.0.0.1:9100 admission gateway ──NetBird──▶ rig :9000 orchestrator
-                     └─ /               ──NetBird──▶ rig :3000 Open WebUI
+                     ├─ /cluster/       ──NetBird──▶ Mac mini #0 :8099 cluster dashboard (OCS sign-in, cached 5 s)
+                     └─ /               ──▶ 127.0.0.1:3000 Open WebUI on EC2 (OCS sign-in)
 ```
+
+Operators and teammates off the school network reach the OCS LAN itself over NetBird: [the LAN from anywhere](#the-ocs-lan-from-anywhere).
 
 - **EC2 is the only public host.** It has the public IP, the DNS name, and the Let's Encrypt certificate (Certbot). Port 80 redirects to 443.
 - **The rig has no inbound exposure to the internet.** EC2 reaches it over the NetBird overlay using its `100.75.x.x` address.
 - **Nginx settings for `/v1/`** ([`infra/ec2/llm-relay-nginx.conf`](../../infra/ec2/llm-relay-nginx.conf)): `proxy_buffering off` and `proxy_request_buffering off` so tokens stream immediately; `proxy_read_timeout` and `proxy_send_timeout` of 3600 s so long waits in line aren't cut off; `client_max_body_size 2m`. The path isn't rewritten, so `/v1/models` stays `/v1/models`.
-- `/` (Open WebUI) goes straight to the rig with a 300 s read timeout and WebSocket upgrade. Open WebUI's OCS model calls use the public `/v1` API through LiteLLM.
+- `/` (Open WebUI) runs on EC2 itself since 2026-12-07 ([0018](../decisions/0018-ocs-linked-litellm-keys.md)), behind the OCS sign-in check, with a 300 s read timeout and WebSocket upgrade. Open WebUI's OCS model calls use the public `/v1` API through LiteLLM.
+- `/cluster/` is Mac mini #0's dashboard ([`tasks/dashboard.yml`](../../infra/macmini/ansible/tasks/dashboard.yml)), behind the same sign-in. Only GET; request headers (the OCS cookie) aren't passed on; answers are cached 5 s ([`nginx-ocs-cluster-cache.conf`](../../infra/ec2/nginx-ocs-cluster-cache.conf)), so any number of viewers cost #0 one request per 5 s.
 
 ## The OCS LAN
 
@@ -82,11 +86,24 @@ NetBird's built-in `Default` policy (every peer reaches every peer, both ways) i
 | `ocs-gateway` | EC2 | `ocs-rigs` on TCP 9000, 3000 | `outbound-only`; anyone via NetBird SSH |
 | `ocs-rigs` | Rig 1, Rig 2 | each other, all ports | each other; `ocs-gateway` (9000, 3000); `outbound-only`; anyone via NetBird SSH |
 | `ocs-macminis` | the Mac minis (joined with a setup key that adds them to this group) | nothing | `outbound-only`, all ports |
-| `outbound-only` | operator machines | `ocs-gateway`, `ocs-rigs`, `ocs-macminis`, all ports | **nobody** |
+| `ocs-head` | Mac mini #0 only (also in `ocs-macminis`) | nothing | `ocs-gateway` on TCP 8099 (dashboard) and 9000 (Mac mini LLM front door), plus everything `ocs-macminis` gets |
+| `outbound-only` | operator machines | `ocs-gateway`, `ocs-rigs`, `ocs-macminis`, the OCS LAN (`ocs-lan`), all ports | **nobody** |
+| `ocs-team` | teammates' laptops (added in the dashboard) | `ocs-macminis` and the OCS LAN (`ocs-lan`), all ports; **not** EC2 or the rigs | **nobody** |
+| `ocs-lan` | no peers: the network resource `192.168.8.0/24` | — | `outbound-only`, `ocs-team` (routed through #0) |
 
 "Anyone via NetBird SSH" is the `SSH Access` policies that NetBird's SSH feature created (source `All`, one per server). Policies are stateful: replies to a connection come back even though the rule is one-way. The rigs talk to each other both ways (`rigs-to-rigs`) so that Open WebUI on one rig can call a model served by the other. **This is temporary:** once a router (the planned Mac Mini, or EC2) sits between the rigs, traffic goes through it and `rigs-to-rigs` is removed.
 
-The groups and policies are recorded in [`infra/netbird/acl.json`](../../infra/netbird/acl.json). `python3 infra/netbird/apply.py check` compares that file with the live account; `apply` creates anything missing. Group membership is managed in the dashboard, not by the script. Last applied and checked: [2026-10-15](../../evidence/captures/2026-10-15-netbird-access-policies.md).
+The groups, policies and the `ocs-lan` network are recorded in [`infra/netbird/acl.json`](../../infra/netbird/acl.json). `python3 infra/netbird/apply.py check` compares that file with the live account; `apply` creates anything missing. Group membership is managed in the dashboard, not by the script. Last applied and checked: 2026-12-17 (`ocs-head`, `ocs-team`, `ocs-lan` and their policies; [pending playbook](../../evidence/pending-playbook.md)); before that [2026-10-15](../../evidence/captures/2026-10-15-netbird-access-policies.md).
+
+### The OCS LAN from anywhere
+
+Since 2026-12-17 the whole OCS LAN (`192.168.8.0/24`) is a NetBird *Network* (`ocs-lan`) with Mac mini #0 as its routing peer (masquerade on). Peers in `outbound-only` and `ocs-team` get a route for `192.168.8.0/24` through `wt0`. From home, the router's admin page (`http://192.168.8.1`), every Mac mini's LAN address and the rigs' LAN addresses then work as if on `OCS_Intel`. Checked from an operator laptop off the LAN: router ping ~10 ms, admin page 200, `ssh ocs@192.168.8.13`.
+
+- **Who can't:** EC2, the rigs and the Mac minis aren't sources of `people-to-lan`, so they never get the route (they're on that LAN already).
+- **What it exposes:** to those two groups, everything on the LAN, including the Flint's admin page and other class groups' devices. Access to the router still needs its password ([DHCP on the Flint](#dhcp-on-the-flint)).
+- **If #0 is down,** the route is down. A second routing peer (any always-on Mac mini) can be added to `networks[0].routers` in `acl.json`.
+- **On `OCS_Intel` itself** the laptop has the same `/24` locally and through NetBird. If LAN traffic misbehaves there, `netbird networks deselect ocs-lan-subnet` (and `select` again at home). Not tested yet.
+- **Home networks on `192.168.8.0/24`** (GL.iNet's default) clash with it the same way: deselect it there.
 
 ## The district network
 

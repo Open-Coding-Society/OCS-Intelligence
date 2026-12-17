@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """ocs-wallpaper: the mastermac's (#0) desktop and lock-screen wallpaper, from the live cluster.
 
-Since 2026-12-16 the wallpaper is the cluster dashboard's wallpaper view (ocs-dashboard,
-http://127.0.0.1:8099/?wallpaper), rendered by headless Firefox into
-~/.local/share/ocs/cluster-wallpaper.png every 30 s (ocs-wallpaper.timer). If that fails (the
-dashboard or Firefox down), it falls back to the ring map below, drawn the same way as before
-and converted to the same PNG. `--map` forces the map.
+Since 2026-12-17 the lock screen shows the cluster dashboard, kept live by ocs-lockscreen-render
+(a screenshot every 5 s into ~/.local/share/ocs/cluster-wallpaper.png), and the desktop shows a
+plain background with the OCS field extension on top. This script, every 30 s, sends the "Mac
+mini down / back" notifications, and if the dashboard picture goes stale (renderer down for 2
+min) it draws the ring map below into that PNG instead. `--map` forces the map.
 
 The ring map:
 The Mac mini cluster as a star: one switch, so every node is one hop from the head. #0 sits
@@ -30,6 +30,7 @@ import math
 import os
 import subprocess
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -44,11 +45,8 @@ TEXT, SUBTEXT0 = "#cdd6f4", "#a6adc8"
 PEACH, LAVENDER, MAUVE, GREEN, RED = "#fab387", "#b4befe", "#cba6f7", "#a6e3a1", "#f38ba8"
 
 LIVE = Path.home() / ".local/share/ocs/cluster-wallpaper.svg"     # the ring map (fallback)
-LIVE_PNG = Path.home() / ".local/share/ocs/cluster-wallpaper.png"  # what GNOME shows
-# The wallpaper is the cluster dashboard's wallpaper view, rendered by headless Firefox. The
-# Firefox snap can only write under ~/snap/firefox/common, so it renders there first.
-DASHBOARD_URL = os.environ.get("OCS_WALLPAPER_URL", "http://127.0.0.1:8099/?wallpaper")
-FIREFOX_DIR = Path.home() / "snap/firefox/common/ocs-wallpaper"
+LIVE_PNG = Path.home() / ".local/share/ocs/cluster-wallpaper.png"  # the lock screen (ocs-lockscreen-render)
+
 STATE = Path.home() / ".cache/ocs-wallpaper.json"
 
 
@@ -208,23 +206,12 @@ def write_atomic(path: Path, text: str) -> None:
     os.replace(tmp, path)            # GNOME's file monitor sees the swap and repaints
 
 
-def render_dashboard() -> bool:
-    """Screenshot the dashboard's wallpaper view into LIVE_PNG. False if anything failed."""
-    FIREFOX_DIR.mkdir(parents=True, exist_ok=True)
-    shot = FIREFOX_DIR / "shot.png"
-    shot.unlink(missing_ok=True)
+def dashboard_picture_fresh(max_age: float = 120) -> bool:
+    """Is ocs-lockscreen-render keeping the PNG up to date?"""
     try:
-        subprocess.run(["timeout", "-k", "5", "90", "firefox", "--headless", "--no-remote",
-                        "--profile", str(FIREFOX_DIR / "profile"), "--window-size=1920,1080",
-                        "--screenshot", str(shot), DASHBOARD_URL],
-                       capture_output=True, timeout=120)
-    except (OSError, subprocess.TimeoutExpired):
+        return time.time() - LIVE_PNG.stat().st_mtime < max_age
+    except OSError:
         return False
-    if not shot.exists() or shot.stat().st_size < 20_000:          # a blank page is tiny
-        return False
-    LIVE_PNG.parent.mkdir(parents=True, exist_ok=True)
-    os.replace(shot, LIVE_PNG)        # GNOME's file monitor sees the swap and repaints
-    return True
 
 
 def render_map_png() -> None:
@@ -264,7 +251,7 @@ def main(argv: list[str]) -> int:
     if key(prev) != key(cur) or not LIVE.exists() or "--force" in argv:
         write_atomic(LIVE, svg(cur))
     write_atomic(STATE, json.dumps(cur))
-    if "--map" in argv or not render_dashboard():
+    if "--map" in argv or not dashboard_picture_fresh():
         render_map_png()
     return 0
 

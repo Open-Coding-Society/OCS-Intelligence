@@ -103,6 +103,7 @@ def main() -> int:
             now = time.monotonic()
 
             if locked == "yes":
+                login_locked.add(sid)                 # the after-login lock is done
                 if now - last_nudge >= NUDGE_EVERY:
                     for dx in (1, -1):
                         ui.write(e.EV_REL, e.REL_X, dx)
@@ -111,11 +112,12 @@ def main() -> int:
                     last_nudge = now
                 continue
 
-            # Lock once after an automatic login, but only a fresh one (under 2 min old), so
-            # restarting this service doesn't lock someone who unlocked hours ago.
-            if service == "gdm-autologin" and sid not in login_locked and age < 120:
-                if age >= LOGIN_LOCK_AFTER:
-                    login_locked.add(sid)
+            # Lock after an automatic login, but only a fresh one (under 3 min old), so
+            # restarting this service doesn't lock someone who unlocked hours ago. GNOME Shell
+            # ignores a lock sent before it's ready (2026-12-17: sent 8 s after login, never
+            # locked), so it asks again every 5 s until logind says the session is locked.
+            if service == "gdm-autologin" and sid not in login_locked and age < 180:
+                if age >= LOGIN_LOCK_AFTER and now - last_lock >= 5:
                     log(f"session {sid}: automatic login, locking")
                     subprocess.run(["loginctl", "lock-session", sid])
                     last_lock = now
