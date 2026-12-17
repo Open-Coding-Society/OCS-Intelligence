@@ -21,6 +21,23 @@
   ansible.builtin.copy: {src: dashboard/ocs-dashboard.service, dest: /etc/systemd/system/ocs-dashboard.service, mode: "0644"}
   notify: Restart dashboard
 
+- name: Dashboard unit drop-in folder
+  ansible.builtin.file: {path: /etc/systemd/system/ocs-dashboard.service.d, state: directory, mode: "0755"}
+  when: ocs_dashboard_netbird | default(false)
+
+# Also listen on the NetBird IP (ocs_dashboard_netbird: true in host_vars), so EC2's Nginx can serve
+# the page at https://ai.opencodingsociety.com/cluster/. Never 0.0.0.0: the OCS LAN is shared.
+- name: Dashboard listen addresses
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/ocs-dashboard.service.d/bind.conf
+    mode: "0644"
+    content: |
+      # Managed by Ansible (tasks/dashboard.yml). NetBird's ACL on wt0 decides who reaches it.
+      [Service]
+      Environment="OCS_DASHBOARD_BIND=127.0.0.1 {{ ansible_facts.wt0.ipv4.address }}"
+  when: ocs_dashboard_netbird | default(false)
+  notify: Restart dashboard
+
 - name: Dashboard runs
   ansible.builtin.systemd_service: {name: ocs-dashboard, enabled: true, state: started, daemon_reload: true}
 

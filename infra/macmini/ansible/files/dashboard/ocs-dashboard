@@ -4,16 +4,22 @@
 Serves one page (index.html) and /api/state, a JSON snapshot built from Prometheus on #0:
 every Mac mini's node exporter (up, CPU temperature, load, clock speed, memory, fan,
 network) and Ray's metrics (which nodes joined, CPUs in use, tasks, actors, object store),
-plus the last hour of fleet CPU and temperature. Read-only, stdlib only, localhost only.
+plus the last hour of fleet CPU and temperature. Read-only, stdlib only.
 
     ocs-dashboard                       # http://127.0.0.1:8099
     OCS_DASHBOARD_PORT=8099 OCS_PROMETHEUS=http://127.0.0.1:9090 OCS_DASHBOARD_CONFIG=/etc/ocs-dashboard.json
+    OCS_DASHBOARD_BIND="127.0.0.1 100.75.222.204"   # also #0's NetBird IP, for EC2's /cluster/
+
+It listens on loopback, plus any other address in OCS_DASHBOARD_BIND. On #0 that's its NetBird IP,
+so EC2 can serve the page publicly at https://ai.opencodingsociety.com/cluster/ while the shared
+OCS LAN still can't reach it. NetBird's ACL on wt0 decides who gets in (only the ocs-gateway group).
 
 The config gives the racks (which Mac mini sits where) and the LAN prefix.
 Managed by Ansible (infra/macmini/ansible/tasks/dashboard.yml).
 """
 import json
 import os
+import socket
 import sys
 import threading
 import time
@@ -25,6 +31,7 @@ from pathlib import Path
 
 PROM = os.environ.get("OCS_PROMETHEUS", "http://127.0.0.1:9090")
 PORT = int(os.environ.get("OCS_DASHBOARD_PORT", "8099"))
+BIND = os.environ.get("OCS_DASHBOARD_BIND", "127.0.0.1").split()
 CONFIG = Path(os.environ.get("OCS_DASHBOARD_CONFIG", "/etc/ocs-dashboard.json"))
 STATIC = Path(os.environ.get("OCS_DASHBOARD_STATIC", Path(__file__).resolve().parent))
 
@@ -218,11 +225,23 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, b"not found", "text/plain")
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def server_bind(self):
+        # IP_FREEBIND: bind the NetBird IP even if wt0 isn't up yet at boot.
+        self.socket.setsockopt(socket.SOL_IP, getattr(socket, "IP_FREEBIND", 15), 1)
+        super().server_bind()
+
+
 def main() -> int:
     if "--once" in sys.argv:
         print(json.dumps(state(), indent=1))
         return 0
-    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    servers = [Server((addr, PORT), Handler) for addr in BIND]
+    for srv in servers[1:]:
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+    servers[0].serve_forever()
     return 0
 
 
