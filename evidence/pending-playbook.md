@@ -161,6 +161,25 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
   - Cause: llama-server keeps a prompt cache of up to 8 GB by default (`--cache-ram 8192`) and up to 32 context checkpoints per slot (`-ctxcp`). Unrelated batch prompts never reuse either.
   - Fix: every server now runs with `--cache-ram 0 -ctxcp 2`.
   - Phase D (27B) was restarted with the fix, followed by a rerun of the 35B-A3B (the 56 problems left, then the load soak) and Flash-Next (`overnight2.py`, from 21:13).
+- **The rest of the night:**
+  - Qwen3.8-27B: 15 pairs, HumanEval+ 164/164 in 77 minutes, 0 errors, 9.2 tok/s across the cluster.
+  - Qwen3.6-35B-A3B: finished its remaining 56 problems, then a 24-minute soak at **43.5 tok/s, 0 errors**, so the cache fix holds.
+  - Qwen3.8-Flash-Next: loaded on silver + 8 RPC workers in 42 minutes (94 GB read from silver's disk through a 13 GB cap), then ran at 1.2 tok/s and did 59/164 problems in its 3-hour slot, with 0 errors.
+- **Scored 2026-12-17** in a bubblewrap sandbox on the operator laptop: `evalplus 0.3.1`, no network, no home directory.
+
+  | Model | Setup | HumanEval+ | MBPP+ | Cluster tok/s |
+  |---|---|---|---|---|
+  | Qwen3.5-2B | 30 nodes | 50.6% | 42.3% | 277 |
+  | LFM2.5-8B-A1B | 30 nodes | 40.9% | 50.3% | 358 (answers often cut off) |
+  | Gemma 4 E2B | 30 nodes | 70.1% | 53.7% | 267 |
+  | Qwen3.5-4B | 30 nodes | 78.0% | 63.5% | 118 |
+  | Gemma 4 26B-A4B | 15 pairs | 92.7% | 75.7% | 45 |
+  | Qwen3.6-35B-A3B | 15 pairs | 89.0% | 77.2% | 43.5 |
+  | Qwen3.8-27B | 15 pairs | 90.2% | not run | 9.2 |
+  | Flash-Next | silver + 8 | 96.6% (59 problems) | not run | 1.2 |
+
+  The two MoE pairs match the dense 27B's quality at about 5× its throughput. Full table and method: [capture](./captures/2026-12-17-macmini-model-sweep.md).
+- **Cleanup:** all model servers are stopped. Silver's `ocs-model-http` is stopped. Four leftover `http.server 8099` copy servers (on #7, #9, #11, #13, left when the first overnight run was stopped mid-copy) were killed. The models stay on silver (`/srv/ocs-models`, 144 GB) and on the nodes' `~/models`.
 
 #### 2026-12-10: Inkling 2 Mini Worker A cutover
 
