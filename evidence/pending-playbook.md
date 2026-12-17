@@ -40,6 +40,13 @@ The week's work, logged by the people and agents who did it. Each entry is waiti
   - **Lock-screen blur found:** GNOME 50's unlock dialog blurs its background itself (radius 90, brightness 0.65). blur-my-shell's lock-screen `blur=false` just hands that back, so the 2026-12-08 note "lock screen shows the map unblurred" was wrong. Fix: blur-my-shell takes over the lock screen with a pipeline that has no effects (`pipeline_ocs_clear`, added to its `pipelines` with the defaults kept).
   - The kiosk no longer opens at login, since the desktop itself shows the dashboard. The dock still opens the live page.
   - Checked: the live PNG on #0 is the dashboard view and redraws about every 30 s. **Not seen:** the lock screen itself (GNOME refuses remote screenshots); a look at the monitor while locked would confirm the sharp background and where the clock lands.
+- **2026-12-17: faster lock screen, plain desktop that reacts to the mouse** (team: "make it redraw more frequently" and "something more clean for the home screen … reacts to mouse movement"):
+  - **Redraw every 5 s.** Starting Firefox for each picture took ~8 s, so `ocs-lockscreen-render` keeps one headless Firefox open on the page and asks for a screenshot over WebDriver BiDi (Firefox's built-in automation protocol; stdlib WebSocket client, no new packages): ~0.05–0.15 s per picture, ~500 MB of memory. `ocs-wallpaper` now only sends the node notifications and draws the ring map if the picture goes 2 minutes stale.
+  - **Desktop:** plain background plus our own GNOME extension, `ocs-field` (a dot grid that lights up around the mouse). The first version made ~1,100 styled widgets and rebuilt them on every unlock; it was rewritten as one painted grid plus 220 animated dots, kept loaded (paused) on the lock screen. A rounding bug that kept the glow's fade-out running at 60 fps was found by measuring and fixed. Measured on #0: 0% while still, ~10% of a core while the mouse moves.
+  - **Found while measuring:** after each unlock gnome-shell runs at 100% of a core for ~13 s. It happens with every extension off and with the renderer stopped, so it's GNOME's own unlock work on this GPU, not ours. Left alone.
+  - **Login lock fixed:** after the reboot the team asked for, autologin didn't lock. GNOME ignored the lock sent 8 s after login. `ocs-screen-lock` now asks again every 5 s until logind reports the session locked (checked: locked 10–14 s after a fresh login, three times).
+  - Rebooted #0 on request (Ray idle first); everything came back: autologin, Ray 31/31, Prometheus, Grafana, the dashboard.
+  - **Not seen:** the lock screen and the dots on the real monitor (GNOME refuses remote screenshots).
 
 
 ### Networking and access

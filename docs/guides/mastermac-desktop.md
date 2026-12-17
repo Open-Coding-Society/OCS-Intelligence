@@ -16,11 +16,11 @@ By the end you can read the cluster at a glance on the room monitor, open the co
 
 ## What's on the screen
 
-**The wallpaper is the cluster dashboard** (since 2026-12-16), on the desktop and on the lock screen.
-- **What draws it:** every 30 s, `ocs-wallpaper` renders the dashboard's wallpaper view (`http://127.0.0.1:8099/?wallpaper`) with headless Firefox into `~/.local/share/ocs/cluster-wallpaper.png`, and GNOME repaints.
-- **Layout:** the rack wall is on the left and the last-hour charts on the right. The middle column is left clear where GNOME's lock-screen clock goes.
-- **Lock screen:** GNOME blurs its background, so blur-my-shell takes over the lock screen with an effects-free pipeline, `pipeline_ocs_clear` in `look.dconf`, and the dashboard shows sharp.
-- **Fallback:** if the dashboard or Firefox fails, `ocs-wallpaper` draws the earlier ring map into the same file instead (`ocs-wallpaper --map` forces it):
+**The desktop is plain and reacts to the mouse; the lock screen is the cluster dashboard** (since 2026-12-17).
+- **Desktop:** a dark Catppuccin background (`ocs-desktop.svg`) with a quiet grid of dots from our own GNOME extension, [`ocs-field@opencodingsociety.com`](../../infra/macmini/ansible/files/desktop/ocs-field@opencodingsociety.com/). Dots near the mouse brighten and grow under a soft warm glow, then settle back about 1.5 s after the mouse stops. It draws below every window. On #0 it costs about 10% of one core while the mouse moves and nothing when it's still.
+- **Lock screen:** the dashboard's wallpaper view (`http://127.0.0.1:8099/?wallpaper`), redrawn every 5 s. `ocs-lockscreen-render` (a user service) keeps one headless Firefox open on the page and asks it for a screenshot over WebDriver BiDi (about 0.1 s each) into `~/.local/share/ocs/cluster-wallpaper.png`; GNOME repaints when the file is swapped. The middle column is left clear for GNOME's clock.
+- **Sharp, not blurred:** GNOME blurs the lock-screen background itself, so blur-my-shell takes over the lock screen with an effects-free pipeline, `pipeline_ocs_clear` in `look.dconf`.
+- **Fallback:** if the renderer stops for 2 minutes, `ocs-wallpaper` (every 30 s) draws the earlier ring map into the same PNG instead (`ocs-wallpaper --map` forces it):
 
 | Looks like | Means |
 |---|---|
@@ -81,7 +81,8 @@ Closing the window leaves the session running. Reopen it with **Super+Shift+Ente
 | `ocs-dashboard-kiosk` | Open the cluster dashboard full-screen (`systemctl status ocs-dashboard` for its service) |
 | `ocs-fleet` | Live fleet table. `--once` prints it once; `--json` prints one probe as JSON |
 | `ocs-cockpit` (or `cockpit`) | Attach to the cockpit session (creates it if needed) |
-| `ocs-wallpaper --force` | Probe and redraw the wallpaper now |
+| `ocs-wallpaper --force` | Probe the fleet and redraw the ring map now |
+| `systemctl --user restart ocs-lockscreen-render` | Restart the lock-screen picture (`journalctl --user -u ocs-lockscreen-render` for errors) |
 | `systemctl status ocs-screen-lock` | The screen lock service. Its idle limit is `OCS_IDLE_LOCK_SECONDS` in its unit (600) |
 | `cd ~/OCS-Intelligence/infra/macmini/ansible && uv run --group ansible ansible macminis -m ansible.builtin.command -a "uptime -p"` | Run a command on every Mac mini (#0 is a control node) |
 | `fastfetch` | This machine at a glance (shown when a Ghostty window opens) |
@@ -99,13 +100,14 @@ The **Ray Dashboard** in the dock opens `http://127.0.0.1:8265`. It answers only
 |---|---|---|
 | Palette | [Catppuccin](https://github.com/catppuccin/catppuccin) Mocha, peach (OCS orange) as the accent | everywhere |
 | GNOME | Yaru dark, orange accent, Inter / JetBrains Mono, Bibata cursor, 4 fixed workspaces | `look.dconf` |
-| Shell extensions | Blur my Shell (static blur, panel and dock only), Just Perfection, Vitals; desktop icons off | zips kept in [`files/desktop/extensions/`](../../infra/macmini/ansible/files/desktop/extensions/README.md), listed in [#0's host_vars](../../infra/macmini/ansible/host_vars/ocs-intelligence-macmini-0.yml) |
+| Shell extensions | Blur my Shell (static blur, panel and dock; owns the lock screen with a no-effects pipeline), Just Perfection, Vitals, and our OCS field (the desktop's dot grid, source in `files/desktop/ocs-field@opencodingsociety.com/`); desktop icons off | zips kept in [`files/desktop/extensions/`](../../infra/macmini/ansible/files/desktop/extensions/README.md), listed in [#0's host_vars](../../infra/macmini/ansible/host_vars/ocs-intelligence-macmini-0.yml) |
 | Terminal | [Ghostty](https://github.com/ghostty-org/ghostty) (default terminal) | `ghostty.conf` |
 | Prompt | [starship](https://github.com/starship/starship) | `starship.toml` |
 | System info | [fastfetch](https://github.com/fastfetch-cli/fastfetch), OCS logo, no serial | `fastfetch.jsonc`, `fastfetch-logo.txt` |
 | Monitor | [btop](https://github.com/aristocratos/btop) with [catppuccin/btop](https://github.com/catppuccin/btop) | `btop-catppuccin_mocha.theme` |
 | Shell tools | eza, bat (`bat`), zoxide, fzf | `bashrc` |
-| Wallpaper | `ocs-wallpaper` (live), the static version in `ocs-cluster-wallpaper.svg` | `ocs-wallpaper`, `ocs-wallpaper.{service,timer}` |
+| Desktop background | plain `ocs-desktop.svg` under the OCS field extension | `ocs-desktop.svg`, `ocs-field@opencodingsociety.com/` |
+| Lock-screen picture | the dashboard every 5 s; ring map as fallback (static version in `ocs-cluster-wallpaper.svg`) | `ocs-lockscreen-render{,.service}`, `ocs-wallpaper`, `ocs-wallpaper.{service,timer}` |
 
 Why this set:
 - **GNOME stays.** The team uses this screen and its Wi-Fi menu, and the screen-never-blanks settings are GNOME's.
@@ -125,7 +127,8 @@ uv run --group ansible ansible-playbook site.yml --limit ocs-intelligence-macmin
 
 - `systemctl --user list-timers ocs-wallpaper.timer` shows it ran within the last minute.
 - `grep -o 'cluster head · [^<]*' ~/.local/share/ocs/cluster-wallpaper.svg` shows the current count.
-- `gnome-extensions list --enabled` includes `blur-my-shell@aunetx`, `just-perfection-desktop@just-perfection`, and `Vitals@CoreCoding.com` (after a login).
+- `gnome-extensions list --enabled` includes `blur-my-shell@aunetx`, `just-perfection-desktop@just-perfection`, `Vitals@CoreCoding.com`, and `ocs-field@opencodingsociety.com` (after a login).
+- `stat -c %y ~/.local/share/ocs/cluster-wallpaper.png` changes every 5 s.
 
 ## If something goes wrong
 
@@ -133,6 +136,8 @@ uv run --group ansible ansible-playbook site.yml --limit ocs-intelligence-macmin
 |---|---|---|
 | No blur, no Vitals, no workspace bar | Extensions installed while logged in; Wayland loads them at login | Log out and back in |
 | An extension shows an error after a GNOME update | The pinned version doesn't support the new GNOME | Pick a new `version_tag` (link in host_vars) and rerun |
-| Wallpaper still the old picture | Timer not running (user session not started) | `systemctl --user start ocs-wallpaper.timer`; `journalctl --user -u ocs-wallpaper` |
+| Lock screen shows the ring map, not the dashboard | `ocs-lockscreen-render` is down (or the dashboard is) | `journalctl --user -u ocs-lockscreen-render`; `systemctl status ocs-dashboard` |
+| A change to the OCS field doesn't show | GNOME loads extension code once per session | Log out and back in (on Wayland, disable/enable doesn't reload the code) |
+| Ring map still the old picture | Timer not running (user session not started) | `systemctl --user start ocs-wallpaper.timer`; `journalctl --user -u ocs-wallpaper` |
 | Every node red | #0's network is down, or the LAN changed | `ocs-fleet --once`; check `OCS_LAN_PREFIX` |
 | Ghostty doesn't open | GPU/OpenGL problem | Use the GNOME Terminal from the app grid; `ghostty` from it shows the error |
