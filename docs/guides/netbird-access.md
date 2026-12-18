@@ -15,12 +15,12 @@ Operators reach both machines over NetBird SSH, either from the NetBird client i
 
 ## Work on the cluster from home (teammates)
 
-Teammates who work on the Mac minis, not on EC2 or the GPU rigs, join the **`ocs-team`** group. It reaches every Mac mini on any port, and the whole OCS LAN (router page, switch, every `192.168.8.x` address) through #0 ([policies](../architecture/network.md#access-policies), [the LAN from anywhere](../architecture/network.md#the-ocs-lan-from-anywhere)). The cluster dashboard needs no NetBird at all: <https://ai.opencodingsociety.com/cluster/>, with your OCS sign-in.
+Teammates who work on the Mac minis, not on EC2 or the GPU rigs, join the **`ocs-team`** group. It reaches every Mac mini on any port, and through #0 the router page and the Mac minis' LAN addresses (`192.168.8.0`-`.95`), but not the GPU rigs or other groups' devices ([policies](../architecture/network.md#access-policies), [the LAN from anywhere](../architecture/network.md#the-ocs-lan-from-anywhere)). The cluster dashboard needs no NetBird at all: <https://ai.opencodingsociety.com/cluster/>, with your OCS sign-in.
 
 1. **A NetBird admin invites you** by email (dashboard → Team → Users → Invite user, role *User*, auto-assigned group `ocs-team`), so every machine you sign in from lands in `ocs-team`. No setup key is shared.
 2. **Install the client** ([netbird.io/download](https://netbird.io/download)) and run `netbird up`, then sign in with the invited account in the browser it opens.
-3. **Check:** `netbird status` shows `Management: Connected`, and `netbird networks ls` lists `192.168.8.0/24` as *Selected*. Then `ssh ocs@192.168.8.10` (#0 on the LAN) or the Mac mini's NetBird IP works with your key on the Mac minis ([`ocs_authorized_keys`](../operations/set-up-mac-minis.md)).
-4. **On `OCS_Intel` itself**, you're on that LAN already. If anything on it misbehaves there, `netbird networks deselect ocs-lan-subnet` (and `select` again when you leave).
+3. **Check:** `netbird status` shows `Management: Connected`, and `netbird networks ls` lists `192.168.8.0/26` and `192.168.8.64/27` as *Selected*. Then `ssh ocs@192.168.8.10` (#0 on the LAN) or the Mac mini's NetBird IP works with your key on the Mac minis ([`ocs_authorized_keys`](../operations/set-up-mac-minis.md)).
+4. **On `OCS_Intel` itself**, you're on that LAN already. If anything on it misbehaves there, `netbird networks deselect ocs-lan-macminis-a ocs-lan-macminis-b` (and `select` again when you leave).
 
 ## The container (optional)
 

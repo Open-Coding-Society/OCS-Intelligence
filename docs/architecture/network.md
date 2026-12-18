@@ -88,9 +88,10 @@ NetBird's built-in `Default` policy (every peer reaches every peer, both ways) i
 | `ocs-rigs` | Rig 1, Rig 2 | each other, all ports | each other; `ocs-gateway` (9000, 3000); `outbound-only`; anyone via NetBird SSH |
 | `ocs-macminis` | the Mac minis (joined with a setup key that adds them to this group) | nothing | `outbound-only`, all ports |
 | `ocs-head` | Mac mini #0 only (also in `ocs-macminis`) | nothing | `ocs-gateway` on TCP 8099 (dashboard) and 9000 (Mac mini LLM front door), plus everything `ocs-macminis` gets |
-| `outbound-only` | operator machines | `ocs-gateway`, `ocs-rigs`, `ocs-macminis`, the OCS LAN (`ocs-lan`), all ports | **nobody** |
-| `ocs-team` | teammates' laptops (added in the dashboard) | `ocs-macminis` and the OCS LAN (`ocs-lan`), all ports; **not** EC2 or the rigs | **nobody** |
-| `ocs-lan` | no peers: the network resource `192.168.8.0/24` | — | `outbound-only`, `ocs-team` (routed through #0) |
+| `outbound-only` | operator machines | `ocs-gateway`, `ocs-rigs`, `ocs-macminis`, the whole OCS LAN (`ocs-lan`), all ports | **nobody** |
+| `ocs-team` | teammates' laptops (added in the dashboard) | `ocs-macminis` and the LAN's `.0`-`.95` (`ocs-lan-team`), all ports; **not** EC2, the rigs or the DHCP pool | **nobody** |
+| `ocs-lan` | no peers: the network resource `192.168.8.0/24` | — | `outbound-only` (routed through #0) |
+| `ocs-lan-team` | no peers: resources `192.168.8.0/26` and `192.168.8.64/27` (`.0`-`.95`: the router and every Mac mini reservation) | — | `ocs-team` (routed through #0) |
 
 "Anyone via NetBird SSH" is the `SSH Access` policies that NetBird's SSH feature created (source `All`, one per server). Policies are stateful: replies to a connection come back even though the rule is one-way. The rigs talk to each other both ways (`rigs-to-rigs`) so that Open WebUI on one rig can call a model served by the other. **This is temporary:** once a router (the planned Mac Mini, or EC2) sits between the rigs, traffic goes through it and `rigs-to-rigs` is removed.
 
@@ -98,10 +99,11 @@ The groups, policies and the `ocs-lan` network are recorded in [`infra/netbird/a
 
 ### The OCS LAN from anywhere
 
-Since 2026-12-17 the whole OCS LAN (`192.168.8.0/24`) is a NetBird *Network* (`ocs-lan`) with Mac mini #0 as its routing peer (masquerade on). Peers in `outbound-only` and `ocs-team` get a route for `192.168.8.0/24` through `wt0`. From home, the router's admin page (`http://192.168.8.1`), every Mac mini's LAN address and the rigs' LAN addresses then work as if on `OCS_Intel`. Checked from an operator laptop off the LAN: router ping ~10 ms, admin page 200, `ssh ocs@192.168.8.13`.
+Since 2026-12-17 the OCS LAN (`192.168.8.0/24`) is a NetBird *Network* (`ocs-lan`) with Mac mini #0 as its routing peer (masquerade on). Operators (`outbound-only`) get the whole `/24` through `wt0`: from home, the router's admin page (`http://192.168.8.1`), every Mac mini's LAN address and the rigs' LAN addresses work as if on `OCS_Intel`. Teammates (`ocs-team`) get only `.0`-`.95` (`192.168.8.0/26` + `.64/27`): the router and every Mac mini reservation, not the rigs (`.112`, `.213`) or the DHCP pool (`.100`-`.249`) where other class groups' devices sit (policy `team-to-lan`, narrowed the same day before anyone was invited). Checked from an operator laptop off the LAN: router ping ~10 ms, admin page 200, `ssh ocs@192.168.8.13`.
 
 - **Who can't:** EC2, the rigs and the Mac minis aren't sources of `people-to-lan`, so they never get the route (they're on that LAN already).
-- **What it exposes:** to those two groups, everything on the LAN, including the Flint's admin page and other class groups' devices. Access to the router still needs its password ([DHCP on the Flint](#dhcp-on-the-flint)).
+- **What it exposes:** to operators, everything on the LAN, including other class groups' devices; to both groups, the Flint's admin page, which still needs its password ([DHCP on the Flint](#dhcp-on-the-flint)).
+- **Routed traffic arrives as `192.168.8.10`** (#0, masquerade). That's inside `ocs-llama-firewall`'s trusted `.10`-`.40`, so llama-server and the unauthenticated `ggml-rpc-server` ports are open to whoever has the route. That's no wider than before: both groups already reach every Mac mini on any port over NetBird (`operators-to-macminis`, `team-to-macminis`).
 - **If #0 is down,** the route is down. A second routing peer (any always-on Mac mini) can be added to `networks[0].routers` in `acl.json`.
 - **On `OCS_Intel` itself** the laptop has the same `/24` locally and through NetBird. If LAN traffic misbehaves there, `netbird networks deselect ocs-lan-subnet` (and `select` again at home). Not tested yet.
 - **Home networks on `192.168.8.0/24`** (GL.iNet's default) clash with it the same way: deselect it there.

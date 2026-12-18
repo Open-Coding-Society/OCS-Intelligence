@@ -102,17 +102,30 @@ def test_gateway_reaches_only_the_head_on_dashboard_and_llm_ports():
 
 def test_lan_network_is_routed_by_the_head_and_only_people_reach_it():
     net = next(n for n in ACL["networks"] if n["name"] == "ocs-lan")
-    assert [r["address"] for r in net["resources"]] == ["192.168.8.0/24"]
+    assert "192.168.8.0/24" in [r["address"] for r in net["resources"]]
     assert [r["peer"] for r in net["routers"]] == ACL["groups"]["ocs-head"]["peers"]
     sources = {s for p in ACL["policies"] if "ocs-lan" in p["destinations"] for s in p["sources"]}
-    assert sources == {"outbound-only", "ocs-team"}
+    assert sources == {"outbound-only"}
+
+
+def test_teammates_lan_resources_leave_out_the_rigs_and_the_dhcp_pool():
+    import ipaddress
+    team_groups = {d for p in ACL["policies"] if "ocs-team" in p["sources"] for d in p["destinations"]}
+    nets = [ipaddress.ip_network(r["address"]) for n in ACL["networks"] for r in n["resources"]
+            if set(r["groups"]) & team_groups]
+    assert nets, "teammates should reach part of the LAN"
+    reach = lambda ip: any(ipaddress.ip_address(ip) in n for n in nets)
+    assert reach("192.168.8.1") and reach("192.168.8.10") and reach("192.168.8.40") and reach("192.168.8.89")
+    for ip in ["192.168.8.112", "192.168.8.213", "192.168.8.100", "192.168.8.249"]:
+        assert not reach(ip), ip
 
 
 def test_network_diff_matches_acl_and_spots_a_missing_network():
     live = {n["name"]: nb.network_spec_summary(n) for n in ACL["networks"]}
     assert nb.network_diff(ACL, live) == []
     assert nb.network_diff(ACL, {}) == ["network ocs-lan: missing"]
-    resources = [{"name": "ocs-lan-subnet", "address": "192.168.8.0/24", "enabled": True, "groups": [{"name": "ocs-lan"}]}]
+    resources = [{"name": r["name"], "address": r["address"], "enabled": True, "groups": [{"name": g} for g in r["groups"]]}
+                 for r in ACL["networks"][0]["resources"]]
     routers = [{"peer": "pid", "masquerade": True, "metric": 9999, "enabled": True}]
     summary = nb.network_summary({}, resources, routers, {"pid": "ocs-intelligence-macmini-0"})
     assert summary == nb.network_spec_summary(ACL["networks"][0])

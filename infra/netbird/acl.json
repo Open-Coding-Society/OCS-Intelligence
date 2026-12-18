@@ -39,7 +39,11 @@
       "peers": null
     },
     "ocs-lan": {
-      "description": "Network resource group: the OCS LAN 192.168.8.0/24 (network ocs-lan), routed by #0. Holds a resource, no peers.",
+      "description": "Network resource group: the whole OCS LAN 192.168.8.0/24 (network ocs-lan), routed by #0. Operators only. Holds a resource, no peers.",
+      "peers": []
+    },
+    "ocs-lan-team": {
+      "description": "Network resource group: the part of the OCS LAN teammates may reach through #0: 192.168.8.0/26 and .64/27 (.0-.95: the router and every Mac mini reservation, wired .10+N and Wi-Fi .50+N). Not the rigs (.112, .213) or the DHCP pool (.100-.249, other class groups).",
       "peers": []
     }
   },
@@ -117,13 +121,25 @@
     },
     {
       "name": "people-to-lan",
-      "description": "Operators and teammates -> the OCS LAN 192.168.8.0/24 through #0 (router admin page, switch, every LAN address)",
+      "description": "Operators -> the whole OCS LAN 192.168.8.0/24 through #0 (router admin page, rigs' LAN addresses, every LAN device)",
       "sources": [
-        "outbound-only",
-        "ocs-team"
+        "outbound-only"
       ],
       "destinations": [
         "ocs-lan"
+      ],
+      "protocol": "all",
+      "ports": null,
+      "bidirectional": false
+    },
+    {
+      "name": "team-to-lan",
+      "description": "Teammates -> the router and the Mac minis' LAN addresses (192.168.8.0-95) through #0; not the rigs or other groups' devices",
+      "sources": [
+        "ocs-team"
+      ],
+      "destinations": [
+        "ocs-lan-team"
       ],
       "protocol": "all",
       "ports": null,
@@ -140,6 +156,20 @@
           "address": "192.168.8.0/24",
           "groups": [
             "ocs-lan"
+          ]
+        },
+        {
+          "name": "ocs-lan-macminis-a",
+          "address": "192.168.8.0/26",
+          "groups": [
+            "ocs-lan-team"
+          ]
+        },
+        {
+          "name": "ocs-lan-macminis-b",
+          "address": "192.168.8.64/27",
+          "groups": [
+            "ocs-lan-team"
           ]
         }
       ],
